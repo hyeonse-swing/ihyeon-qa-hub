@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PreferencesPanel, ThemeToggle } from '@hyeonse/design-system/react';
-import { Button } from '@hyeonse/design-system/primitives';
-import { Sheet } from '@hyeonse/design-system/overlays';
+import { ThemeToggle } from '@hyeonse/design-system/react';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@hyeonse/design-system/display';
 import {
   CONTRACT_RULES,
@@ -15,6 +13,7 @@ import {
 import { PipelineDiagram } from './components/PipelineDiagram';
 import { StackBuilder } from './components/StackBuilder';
 import { CompatibilityMatrix } from './components/CompatibilityMatrix';
+import { DisplaySettingsSheet } from './components/DisplaySettingsSheet';
 
 function getInitialLocale(): Locale {
   if (typeof window === 'undefined') return 'en';
@@ -118,23 +117,7 @@ export function App() {
               <ThemeToggle locale={locale} />
             </span>
 
-            <Sheet
-              side="right"
-              title={locale === 'en' ? 'Display settings' : '화면 설정'}
-              description={
-                locale === 'en'
-                  ? 'Shared @hyeonse/design-system theme, accent, density, corners and motion.'
-                  : '@hyeonse/design-system 공통 테마, 강조색, 밀도, 모서리와 움직임 설정.'
-              }
-              closeLabel={locale === 'en' ? 'Close display settings' : '화면 설정 닫기'}
-              trigger={
-                <Button variant="secondary" size="sm">
-                  {locale === 'en' ? 'Display' : '화면'}
-                </Button>
-              }
-            >
-              <PreferencesPanel locale={locale} />
-            </Sheet>
+            <DisplaySettingsSheet locale={locale} />
           </div>
         </div>
       </header>
