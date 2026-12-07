@@ -35,8 +35,8 @@ export function App() {
     document.documentElement.lang = locale;
     document.title =
       locale === 'en'
-        ? '@ihyeon QA Suite · Browser Error to Regression Proof'
-        : '@ihyeon QA Suite · 브라우저 오류 수집부터 회귀 검증까지';
+        ? '@ihyeon QA Suite · Browser Error to Regression Proof & MP4 Replay'
+        : '@ihyeon QA Suite · 브라우저 오류 수집부터 회귀 검증·MP4 리플레이까지';
   }, [locale]);
 
   useEffect(() => {

@@ -94,7 +94,7 @@ export function CompatibilityMatrix({ locale }: CompatibilityMatrixProps) {
     [copy, locale],
   );
 
-  const filterKeys: FilterValue[] = ['all', 'capture', 'triage', 'verify', 'reference'];
+  const filterKeys: FilterValue[] = ['all', 'capture', 'triage', 'verify', 'replay', 'reference'];
 
   return (
     <div>
@@ -136,7 +136,7 @@ export function CompatibilityMatrix({ locale }: CompatibilityMatrixProps) {
         page={1}
         pageCount={1}
         onPageChange={() => {}}
-        pageSize={6}
+        pageSize={7}
         totalRows={sortedRows.length}
         locale={locale}
       />

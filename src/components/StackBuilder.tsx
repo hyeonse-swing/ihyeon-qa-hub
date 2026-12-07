@@ -19,6 +19,7 @@ export function StackBuilder({ locale }: StackBuilderProps) {
   const [collector, setCollector] = useState<CollectorChoice>('selfHosted');
   const [useErrorToTest, setUseErrorToTest] = useState(true);
   const [useFlowQa, setUseFlowQa] = useState(true);
+  const [useDemoVideo, setUseDemoVideo] = useState(true);
   const [useReturnConsole, setUseReturnConsole] = useState(false);
   const [pm, setPm] = useState<PackageManager>('npm');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -46,11 +47,14 @@ export function StackBuilder({ locale }: StackBuilderProps) {
     if (useFlowQa) {
       devPkgs.push('@ihyeon/flow-qa');
     }
+    if (useDemoVideo) {
+      devPkgs.push('@ihyeon/demo-video');
+    }
     if (useReturnConsole) {
       devPkgs.push('@ihyeon/return-review-console');
     }
 
-    const requiresStrictNode = useErrorToTest || useFlowQa;
+    const requiresStrictNode = useErrorToTest || useFlowQa || useDemoVideo;
     const nodeBaseline = requiresStrictNode
       ? 'Node 24.22.3 LTS (or ^22.23.5 / >=26.13.1)'
       : useReturnConsole
@@ -63,15 +67,23 @@ export function StackBuilder({ locale }: StackBuilderProps) {
               ? '선택된 패키지 없음'
               : 'No package selected';
 
+    const prereqs: string[] = [];
+    if (framework === 'react') {
+      prereqs.push('react >=18 <20');
+    }
+    if (useDemoVideo) {
+      prereqs.push('Chromium + FFmpeg (libx264) + FFprobe');
+    }
     const peerConstraint =
-      framework === 'react'
-        ? 'react >=18 <20'
+      prereqs.length > 0
+        ? prereqs.join(' · ')
         : locale === 'ko'
-          ? '프레임워크 제약 없음'
-          : 'No framework peer constraint';
+          ? '추가 프레임워크·시스템 제약 없음'
+          : 'No extra framework or system prerequisite';
 
     const addCmd = pm === 'npm' ? 'npm install' : 'pnpm add';
     const addDevCmd = pm === 'npm' ? 'npm install -D' : 'pnpm add -D';
+    const execPrefix = pm === 'npm' ? 'npx --no-install' : 'pnpm exec';
 
     const installLines: string[] = [];
     if (appPkgs.length > 0) {
@@ -81,11 +93,11 @@ export function StackBuilder({ locale }: StackBuilderProps) {
       installLines.push(`${addDevCmd} ${devPkgs.join(' ')}`);
     }
     if (useFlowQa) {
-      installLines.push(
-        pm === 'npm'
-          ? 'npx --no-install flow-qa browser install'
-          : 'pnpm exec flow-qa browser install',
-      );
+      installLines.push(`${execPrefix} flow-qa browser install`);
+    }
+    if (useDemoVideo) {
+      installLines.push(`${execPrefix} demo-video install-browser`);
+      installLines.push(`${execPrefix} demo-video doctor`);
     }
 
     const wiringParts: string[] = [];
@@ -101,7 +113,7 @@ export const errorLog = init({
   endpoint: '${collector === 'selfHosted' ? 'http://127.0.0.1:4319/api/events' : 'https://collector.example.com/api/events'}',
 });
 
-// Keep the returned { project, eventId } reference for optional Error to Test lookup
+// Keep { project, eventId } for optional Error to Test lookup or recovery UI
 <BrowserErrorBoundary
   client={errorLog}
   onCaptured={(ref) => console.info('Error ref:', JSON.stringify(ref))}
@@ -128,7 +140,7 @@ const ref = errorLog.captureError(new Error('Checkout failed'));
 
     if (framework !== 'none' && collector === 'custom') {
       wiringParts.push(
-        `// Custom backend validator using shared v1 contract
+        `// Validate incoming v1 collector batches with the shared protocol
 import type { BrowserErrorEventV1 } from '@ihyeon/browser-error-log-protocol';`,
       );
     }
@@ -155,8 +167,9 @@ npx error-to-test review .qa/analysis --input captured.json --out .qa/reviewed`,
     if (useFlowQa) {
       if (!useErrorToTest) {
         wiringParts.push(
-          `# Standalone Flow QA with local demo workspace
-npx flow-qa ui --demo`,
+          `# Standalone Flow QA (local UI demo or cross-environment recorded journey)
+npx flow-qa ui --demo
+npx flow-qa journey ./suite.json --record --out ./saved-run`,
         );
       } else {
         wiringParts.push(
@@ -167,21 +180,44 @@ npx flow-qa compare .flowqa/runs/run-a .flowqa/runs/run-b --workspace .qa/review
       }
     }
 
+    if (useDemoVideo) {
+      if (useFlowQa) {
+        wiringParts.push(
+          `# Validate saved two-file Flow QA run and render captioned H.264 MP4
+npx demo-video replay ./saved-run --case TC-001 --out ./demo.mp4 --dry-run
+npx demo-video replay ./saved-run --case TC-001 --out ./demo.mp4 --lang ${locale}`,
+        );
+      } else {
+        wiringParts.push(
+          `# Standalone Demo Video for GitHub PRs, web URLs or existing saved-run JSONs
+npx demo-video install-skills
+# Then in Codex: $demo-video Record the flow at https://example.com.`,
+        );
+      }
+    }
+
     if (useReturnConsole) {
       wiringParts.push(
-        `# Run Return Desk standalone locally with SQLite persistence
+        `# Run Return Desk standalone locally with SQLite persistence & backup
 npx return-review-console`,
       );
     }
 
-    const skillCopies: string[] = [];
+    const skillLines: string[] = [];
+    const agentCopies: string[] = [];
     if (useErrorToTest) {
-      skillCopies.push(
+      agentCopies.push(
         'cp -R node_modules/@ihyeon/error-to-test/skills/error-to-test .agents/skills/error-to-test',
       );
     }
     if (useFlowQa) {
-      skillCopies.push('cp -R node_modules/@ihyeon/flow-qa/skills/flow-qa .agents/skills/flow-qa');
+      agentCopies.push('cp -R node_modules/@ihyeon/flow-qa/skills/flow-qa .agents/skills/flow-qa');
+    }
+    if (agentCopies.length > 0) {
+      skillLines.push('mkdir -p .agents/skills', ...agentCopies);
+    }
+    if (useDemoVideo) {
+      skillLines.push(`${execPrefix} demo-video install-skills`);
     }
 
     const includedList = PACKAGES.filter(
@@ -197,11 +233,10 @@ npx return-review-console`,
       peerConstraint,
       installCommand: installLines.join('\n'),
       wiringSnippet: wiringParts.join('\n\n'),
-      skillCommand:
-        skillCopies.length > 0 ? `mkdir -p .agents/skills\n${skillCopies.join('\n')}` : null,
+      skillCommand: skillLines.length > 0 ? skillLines.join('\n') : null,
       includedList,
     };
-  }, [framework, collector, useErrorToTest, useFlowQa, useReturnConsole, pm, locale]);
+  }, [framework, collector, useErrorToTest, useFlowQa, useDemoVideo, useReturnConsole, pm, locale]);
 
   const handleCopy = async (id: string, text: string) => {
     try {
@@ -257,6 +292,11 @@ npx return-review-console`,
               label={copy.qaOptions.flowQa}
               checked={useFlowQa}
               onCheckedChange={setUseFlowQa}
+            />
+            <Switch
+              label={copy.qaOptions.demoVideo}
+              checked={useDemoVideo}
+              onCheckedChange={setUseDemoVideo}
             />
             <Switch
               label={copy.qaOptions.returnConsole}

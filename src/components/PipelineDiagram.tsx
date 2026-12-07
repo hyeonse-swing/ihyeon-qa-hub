@@ -18,12 +18,13 @@ interface NodeBox {
 }
 
 const NODES: NodeBox[] = [
-  { id: 'protocol', stage: 'capture', x: 12, y: 14, w: 184, h: 56, title: 'error-log-protocol', sub: '0.2.33 · schema v1' },
-  { id: 'sdk', stage: 'capture', x: 12, y: 88, w: 184, h: 56, title: 'browser-error-log', sub: '0.2.33 · SDK + SQLite' },
-  { id: 'react', stage: 'capture', x: 12, y: 162, w: 184, h: 56, title: 'error-log-react', sub: '0.2.33 · React 18-19' },
-  { id: 'error-to-test', stage: 'triage', x: 236, y: 84, w: 164, h: 66, title: 'error-to-test', sub: '0.5.13 · SHA-256' },
-  { id: 'flow-qa', stage: 'verify', x: 438, y: 84, w: 148, h: 66, title: 'flow-qa', sub: '0.12.0 · compare' },
-  { id: 'return-review-console', stage: 'reference', x: 236, y: 178, w: 350, h: 54, title: 'return-review-console · 0.4.0', sub: 'qa:pr loop (exit 2 -> exit 0)' },
+  { id: 'protocol', stage: 'capture', x: 12, y: 14, w: 184, h: 52, title: 'error-log-protocol', sub: '0.2.38 · schema v1' },
+  { id: 'sdk', stage: 'capture', x: 12, y: 82, w: 184, h: 52, title: 'browser-error-log', sub: '0.2.38 · SDK + SQLite' },
+  { id: 'react', stage: 'capture', x: 12, y: 150, w: 184, h: 52, title: 'error-log-react', sub: '0.2.38 · React 18-19' },
+  { id: 'error-to-test', stage: 'triage', x: 228, y: 78, w: 166, h: 60, title: 'error-to-test', sub: '0.5.16 · SHA-256' },
+  { id: 'flow-qa', stage: 'verify', x: 426, y: 78, w: 178, h: 60, title: 'flow-qa', sub: '0.13.0 · journey' },
+  { id: 'demo-video', stage: 'replay', x: 426, y: 168, w: 178, h: 54, title: 'demo-video', sub: '0.2.0 · MP4 replay' },
+  { id: 'return-review-console', stage: 'reference', x: 12, y: 246, w: 592, h: 48, title: 'return-review-console · 0.4.3', sub: 'qa:pr CI harness (exit 2 -> exit 0)' },
 ];
 
 export function PipelineDiagram({
@@ -35,6 +36,7 @@ export function PipelineDiagram({
 
   const captureToTriage = activeStage === 'capture' || activeStage === 'triage';
   const triageToVerify = activeStage === 'triage' || activeStage === 'verify';
+  const verifyToReplay = activeStage === 'verify' || activeStage === 'replay';
   const verifyBacklink = activeStage === 'verify' || activeStage === 'reference';
   const refHighlight = activeStage === 'reference';
 
@@ -42,9 +44,9 @@ export function PipelineDiagram({
     <div className="diagram-frame">
       <svg
         className="diagram-svg"
-        viewBox="0 0 600 248"
+        viewBox="0 0 616 306"
         role="img"
-        aria-label="Six @ihyeon npm packages compatibility data flow"
+        aria-label="Seven @ihyeon npm packages compatibility data flow"
       >
         <defs>
           <marker
@@ -71,41 +73,45 @@ export function PipelineDiagram({
           </marker>
         </defs>
 
+        {/* Internal capture dependency lines */}
         <line
           x1="104"
-          y1="70"
+          y1="66"
           x2="104"
-          y2="88"
+          y2="82"
           stroke={activeStage === 'capture' ? 'var(--accent-text)' : 'var(--muted)'}
           strokeWidth={activeStage === 'capture' ? 2 : 1.3}
         />
         <line
           x1="104"
-          y1="144"
+          y1="134"
           x2="104"
-          y2="162"
+          y2="150"
           stroke={activeStage === 'capture' ? 'var(--accent-text)' : 'var(--muted)'}
           strokeWidth={activeStage === 'capture' ? 2 : 1.3}
         />
 
+        {/* Capture -> Error to Test */}
         <path
-          d="M 196 116 L 232 116"
+          d="M 196 108 L 224 108"
           fill="none"
           stroke={captureToTriage ? 'var(--accent-text)' : 'var(--muted)'}
           strokeWidth={captureToTriage ? 2.2 : 1.4}
           markerEnd={captureToTriage ? 'url(#arrow-active)' : 'url(#arrow-muted)'}
         />
 
+        {/* Error to Test -> Flow QA */}
         <path
-          d="M 400 116 L 434 116"
+          d="M 394 108 L 422 108"
           fill="none"
           stroke={triageToVerify ? 'var(--accent-text)' : 'var(--muted)'}
           strokeWidth={triageToVerify ? 2.2 : 1.4}
           markerEnd={triageToVerify ? 'url(#arrow-active)' : 'url(#arrow-muted)'}
         />
 
+        {/* Flow QA -> Error to Test back-link */}
         <path
-          d="M 512 84 L 512 46 L 318 46 L 318 80"
+          d="M 515 78 L 515 44 L 311 44 L 311 74"
           fill="none"
           stroke={verifyBacklink ? 'var(--accent-text)' : 'var(--muted)'}
           strokeWidth={verifyBacklink ? 2 : 1.3}
@@ -113,37 +119,59 @@ export function PipelineDiagram({
           markerEnd={verifyBacklink ? 'url(#arrow-active)' : 'url(#arrow-muted)'}
         />
         <text
-          x="415"
-          y="36"
+          x="413"
+          y="34"
           textAnchor="middle"
-          fontSize="13.5"
+          fontSize="13"
           fontFamily="var(--hub-mono)"
           fill={verifyBacklink ? 'var(--accent-text)' : 'var(--muted)'}
         >
           run report -&gt; source group
         </text>
 
+        {/* Flow QA -> Demo Video (two-file JSON handoff) */}
         <path
-          d="M 196 190 L 232 204"
+          d="M 515 138 L 515 164"
           fill="none"
+          stroke={verifyToReplay ? 'var(--accent-text)' : 'var(--muted)'}
+          strokeWidth={verifyToReplay ? 2.2 : 1.4}
+          markerEnd={verifyToReplay ? 'url(#arrow-active)' : 'url(#arrow-muted)'}
+        />
+        <text
+          x="418"
+          y="156"
+          textAnchor="end"
+          fontSize="13"
+          fontFamily="var(--hub-mono)"
+          fill={verifyToReplay ? 'var(--accent-text)' : 'var(--muted)'}
+        >
+          suite + qa-report
+        </text>
+
+        {/* Reference console harness connectors */}
+        <line
+          x1="104"
+          y1="202"
+          x2="104"
+          y2="246"
           stroke={refHighlight ? 'var(--accent-text)' : 'var(--line)'}
           strokeWidth={refHighlight ? 2 : 1.4}
           strokeDasharray="3 3"
         />
         <line
-          x1="318"
-          y1="150"
-          x2="318"
-          y2="178"
+          x1="311"
+          y1="138"
+          x2="311"
+          y2="246"
           stroke={refHighlight ? 'var(--accent-text)' : 'var(--line)'}
           strokeWidth={refHighlight ? 2 : 1.4}
           strokeDasharray="3 3"
         />
         <line
-          x1="512"
-          y1="150"
-          x2="512"
-          y2="178"
+          x1="515"
+          y1="222"
+          x2="515"
+          y2="246"
           stroke={refHighlight ? 'var(--accent-text)' : 'var(--line)'}
           strokeWidth={refHighlight ? 2 : 1.4}
           strokeDasharray="3 3"
@@ -178,7 +206,7 @@ export function PipelineDiagram({
               />
               <text
                 x={node.x + 12}
-                y={node.y + 24}
+                y={node.y + 22}
                 fontSize="13.5"
                 fontWeight="600"
                 fontFamily="var(--hub-mono)"
@@ -188,7 +216,7 @@ export function PipelineDiagram({
               </text>
               <text
                 x={node.x + 12}
-                y={node.y + 44}
+                y={node.y + 40}
                 fontSize="13"
                 fontFamily="var(--hub-mono)"
                 fill={active ? 'var(--about-muted)' : 'var(--muted)'}
