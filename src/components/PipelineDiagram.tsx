@@ -18,9 +18,9 @@ interface NodeBox {
 }
 
 const NODES: NodeBox[] = [
-  { id: 'protocol', stage: 'capture', x: 12, y: 14, w: 184, h: 52, title: 'error-log-protocol', sub: '0.2.38 · schema v1' },
-  { id: 'sdk', stage: 'capture', x: 12, y: 82, w: 184, h: 52, title: 'browser-error-log', sub: '0.2.38 · SDK + SQLite' },
-  { id: 'react', stage: 'capture', x: 12, y: 150, w: 184, h: 52, title: 'error-log-react', sub: '0.2.38 · React 18-19' },
+  { id: 'protocol', stage: 'capture', x: 12, y: 14, w: 184, h: 52, title: 'error-log-protocol', sub: '0.2.39 · schema v1' },
+  { id: 'sdk', stage: 'capture', x: 12, y: 82, w: 184, h: 52, title: 'browser-error-log', sub: '0.2.39 · SDK + SQLite' },
+  { id: 'react', stage: 'capture', x: 12, y: 150, w: 184, h: 52, title: 'error-log-react', sub: '0.2.39 · React 18-19' },
   { id: 'error-to-test', stage: 'triage', x: 228, y: 78, w: 166, h: 60, title: 'error-to-test', sub: '0.5.16 · SHA-256' },
   { id: 'flow-qa', stage: 'verify', x: 426, y: 78, w: 178, h: 60, title: 'flow-qa', sub: '0.13.0 · journey' },
   { id: 'demo-video', stage: 'replay', x: 426, y: 168, w: 178, h: 54, title: 'demo-video', sub: '0.2.0 · MP4 replay' },
