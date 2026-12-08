@@ -18,7 +18,7 @@ const COPY = {
   en: {
     trigger: 'Display',
     title: 'Display settings',
-    description: 'Shared with hyeonse.dev via @hyeonse/design-system.',
+    description: 'Saved in this browser for qa.hyeonse.dev via @hyeonse/design-system.',
     close: 'Close display settings',
     reset: 'Reset defaults',
     theme: {
@@ -62,7 +62,7 @@ const COPY = {
   ko: {
     trigger: '화면 설정',
     title: '화면 설정',
-    description: '@hyeonse/design-system으로 hyeonse.dev와 공유되는 설정입니다.',
+    description: '이 브라우저의 qa.hyeonse.dev에 저장되는 @hyeonse/design-system 화면 설정입니다.',
     close: '화면 설정 닫기',
     reset: '기본값 복원',
     theme: {

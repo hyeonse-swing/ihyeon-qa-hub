@@ -1,6 +1,7 @@
-import type { PackageId, StageId } from '../data/ecosystem';
+import { PACKAGES, type Locale, type PackageId, type StageId } from '../data/ecosystem';
 
 interface PipelineDiagramProps {
+  locale: Locale;
   activeStage: StageId;
   activePackages: PackageId[];
   onSelectStage: (stage: StageId) => void;
@@ -17,17 +18,22 @@ interface NodeBox {
   sub: string;
 }
 
+function versionOf(id: PackageId): string {
+  return PACKAGES.find((pkg) => pkg.id === id)?.version ?? '';
+}
+
 const NODES: NodeBox[] = [
-  { id: 'protocol', stage: 'capture', x: 12, y: 14, w: 184, h: 52, title: 'error-log-protocol', sub: '0.2.39 · schema v1' },
-  { id: 'sdk', stage: 'capture', x: 12, y: 82, w: 184, h: 52, title: 'browser-error-log', sub: '0.2.39 · SDK + SQLite' },
-  { id: 'react', stage: 'capture', x: 12, y: 150, w: 184, h: 52, title: 'error-log-react', sub: '0.2.39 · React 18-19' },
-  { id: 'error-to-test', stage: 'triage', x: 228, y: 78, w: 166, h: 60, title: 'error-to-test', sub: '0.5.16 · SHA-256' },
-  { id: 'flow-qa', stage: 'verify', x: 426, y: 78, w: 178, h: 60, title: 'flow-qa', sub: '0.13.0 · journey' },
-  { id: 'demo-video', stage: 'replay', x: 426, y: 168, w: 178, h: 54, title: 'demo-video', sub: '0.2.0 · MP4 replay' },
-  { id: 'return-review-console', stage: 'reference', x: 12, y: 246, w: 592, h: 48, title: 'return-review-console · 0.4.3', sub: 'qa:pr CI harness (exit 2 -> exit 0)' },
+  { id: 'protocol', stage: 'capture', x: 12, y: 14, w: 184, h: 52, title: 'error-log-protocol', sub: `${versionOf('protocol')} · schema v1` },
+  { id: 'sdk', stage: 'capture', x: 12, y: 82, w: 184, h: 52, title: 'browser-error-log', sub: `${versionOf('sdk')} · SDK + SQLite` },
+  { id: 'react', stage: 'capture', x: 12, y: 150, w: 184, h: 52, title: 'error-log-react', sub: `${versionOf('react')} · React 18-19` },
+  { id: 'error-to-test', stage: 'triage', x: 228, y: 78, w: 166, h: 60, title: 'error-to-test', sub: `${versionOf('error-to-test')} · SHA-256` },
+  { id: 'flow-qa', stage: 'verify', x: 426, y: 78, w: 178, h: 60, title: 'flow-qa', sub: `${versionOf('flow-qa')} · journey` },
+  { id: 'demo-video', stage: 'replay', x: 426, y: 168, w: 178, h: 54, title: 'demo-video', sub: `${versionOf('demo-video')} · MP4 replay` },
+  { id: 'return-review-console', stage: 'reference', x: 12, y: 246, w: 592, h: 48, title: `return-review-console · ${versionOf('return-review-console')}`, sub: 'qa:pr CI harness (exit 2 -> exit 0)' },
 ];
 
 export function PipelineDiagram({
+  locale,
   activeStage,
   activePackages,
   onSelectStage,
@@ -45,8 +51,12 @@ export function PipelineDiagram({
       <svg
         className="diagram-svg"
         viewBox="0 0 616 306"
-        role="img"
-        aria-label="Seven @ihyeon npm packages compatibility data flow"
+        role="group"
+        aria-label={
+          locale === 'ko'
+            ? '일곱 개 @ihyeon npm 패키지의 호환 데이터 흐름'
+            : 'Seven @ihyeon npm packages compatibility data flow'
+        }
       >
         <defs>
           <marker
@@ -73,7 +83,6 @@ export function PipelineDiagram({
           </marker>
         </defs>
 
-        {/* Internal capture dependency lines */}
         <line
           x1="104"
           y1="66"
@@ -91,7 +100,6 @@ export function PipelineDiagram({
           strokeWidth={activeStage === 'capture' ? 2 : 1.3}
         />
 
-        {/* Capture -> Error to Test */}
         <path
           d="M 196 108 L 224 108"
           fill="none"
@@ -100,7 +108,6 @@ export function PipelineDiagram({
           markerEnd={captureToTriage ? 'url(#arrow-active)' : 'url(#arrow-muted)'}
         />
 
-        {/* Error to Test -> Flow QA */}
         <path
           d="M 394 108 L 422 108"
           fill="none"
@@ -109,7 +116,6 @@ export function PipelineDiagram({
           markerEnd={triageToVerify ? 'url(#arrow-active)' : 'url(#arrow-muted)'}
         />
 
-        {/* Flow QA -> Error to Test back-link */}
         <path
           d="M 515 78 L 515 44 L 311 44 L 311 74"
           fill="none"
@@ -129,7 +135,6 @@ export function PipelineDiagram({
           run report -&gt; source group
         </text>
 
-        {/* Flow QA -> Demo Video (two-file JSON handoff) */}
         <path
           d="M 515 138 L 515 164"
           fill="none"
@@ -148,7 +153,6 @@ export function PipelineDiagram({
           suite + qa-report
         </text>
 
-        {/* Reference console harness connectors */}
         <line
           x1="104"
           y1="202"
@@ -186,7 +190,9 @@ export function PipelineDiagram({
               style={{ cursor: 'pointer' }}
               role="button"
               tabIndex={0}
-              aria-label={`Inspect ${node.title}`}
+              aria-label={
+                locale === 'ko' ? `${node.title} 단계 살펴보기` : `Inspect ${node.title}`
+              }
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();

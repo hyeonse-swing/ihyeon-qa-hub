@@ -15,10 +15,19 @@ import { StackBuilder } from './components/StackBuilder';
 import { CompatibilityMatrix } from './components/CompatibilityMatrix';
 import { DisplaySettingsSheet } from './components/DisplaySettingsSheet';
 
+const LOCALE_STORAGE_KEY = 'ihyeon-qa-hub:locale';
+
 function getInitialLocale(): Locale {
   if (typeof window === 'undefined') return 'en';
-  const params = new URLSearchParams(window.location.search);
-  return params.get('lang') === 'ko' ? 'ko' : 'en';
+  const query = new URLSearchParams(window.location.search).get('lang');
+  if (query === 'ko' || query === 'en') return query;
+  try {
+    const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    if (saved === 'ko' || saved === 'en') return saved;
+  } catch {
+    // Storage may be blocked in restricted browsing contexts.
+  }
+  return 'en';
 }
 
 export function App() {
@@ -46,6 +55,18 @@ export function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  const chooseLocale = (next: Locale) => {
+    setLocale(next);
+    try {
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors.
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('lang', next);
+    window.history.replaceState(null, '', url);
+  };
+
   const handleCopyCommand = async () => {
     try {
       await navigator.clipboard.writeText(activeStage.command);
@@ -58,6 +79,9 @@ export function App() {
 
   return (
     <>
+      <a href="#top" className="skip-link">
+        {copy.skipToContent}
+      </a>
       <header className={`site-header${scrolled ? ' site-header--scrolled' : ''}`}>
         <div className="site-header__inner">
           <a href="#top" className="brand-mark">
@@ -75,7 +99,7 @@ export function App() {
             <span>{copy.brand}</span>
           </a>
 
-          <nav className="site-nav" aria-label="Primary">
+          <nav className="site-nav" aria-label={copy.nav.ariaLabel}>
             <a href="#pipeline" className="site-nav__link">
               {copy.nav.pipeline}
             </a>
@@ -94,12 +118,12 @@ export function App() {
           </nav>
 
           <div className="header-controls">
-            <div className="lang-toggle" role="group" aria-label="Language">
+            <div className="lang-toggle" role="group" aria-label={copy.languageLabel}>
               <button
                 type="button"
                 className="lang-toggle__btn"
                 aria-pressed={locale === 'en'}
-                onClick={() => setLocale('en')}
+                onClick={() => chooseLocale('en')}
               >
                 EN
               </button>
@@ -107,7 +131,7 @@ export function App() {
                 type="button"
                 className="lang-toggle__btn"
                 aria-pressed={locale === 'ko'}
-                onClick={() => setLocale('ko')}
+                onClick={() => chooseLocale('ko')}
               >
                 한국어
               </button>
@@ -159,6 +183,7 @@ export function App() {
                       </div>
 
                       <PipelineDiagram
+                        locale={locale}
                         activeStage={stage.id}
                         activePackages={stage.packages}
                         onSelectStage={(stageId) => {
@@ -309,10 +334,17 @@ export function App() {
                 {pkg.shortName}
               </a>
             ))}
+            <a href="https://return-desk.hyeonse.dev/" target="_blank" rel="noreferrer">
+              {copy.footer.returnDeskDemo}
+            </a>
             <a href="https://design-system.hyeonse.dev/" target="_blank" rel="noreferrer">
               Hyeonse Design System
             </a>
-            <a href="https://hyeonse.dev/en/" target="_blank" rel="noreferrer">
+            <a
+              href={locale === 'ko' ? 'https://hyeonse.dev/' : 'https://hyeonse.dev/en/'}
+              target="_blank"
+              rel="noreferrer"
+            >
               {copy.footer.portfolio}
             </a>
             <a href="https://github.com/hyeonse-swing" target="_blank" rel="noreferrer">
