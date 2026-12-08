@@ -1,9 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
   DataTable,
-  Tabs,
-  TabsList,
-  TabsTab,
   type DataTableColumn,
   type DataTableSort,
 } from '@hyeonse/design-system/display';
@@ -99,26 +96,26 @@ export function CompatibilityMatrix({ locale }: CompatibilityMatrixProps) {
   return (
     <div>
       <div className="matrix-toolbar">
-        <Tabs
-          value={filter}
-          onValueChange={(value) => {
-            const nextKey = value as FilterValue;
-            setFilter(nextKey);
-            const nextList =
-              nextKey === 'all' ? PACKAGES : PACKAGES.filter((pkg) => pkg.stage === nextKey);
-            if (nextList.length > 0 && !nextList.some((item) => item.id === selectedId)) {
-              setSelectedId(nextList[0].id);
-            }
-          }}
-        >
-          <TabsList className="matrix-filter-tabs" aria-label={copy.filterLabel}>
-            {filterKeys.map((key) => (
-              <TabsTab key={key} value={key}>
-                {copy.filters[key]}
-              </TabsTab>
-            ))}
-          </TabsList>
-        </Tabs>
+        <div className="matrix-filter-group" role="group" aria-label={copy.filterLabel}>
+          {filterKeys.map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="matrix-filter-btn"
+              aria-pressed={filter === key}
+              onClick={() => {
+                setFilter(key);
+                const nextList =
+                  key === 'all' ? PACKAGES : PACKAGES.filter((pkg) => pkg.stage === key);
+                if (nextList.length > 0 && !nextList.some((item) => item.id === selectedId)) {
+                  setSelectedId(nextList[0].id);
+                }
+              }}
+            >
+              {copy.filters[key]}
+            </button>
+          ))}
+        </div>
       </div>
 
       <DataTable

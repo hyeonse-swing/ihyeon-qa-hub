@@ -53,6 +53,25 @@ a:hover {
   outline-offset: 2px;
 }
 
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 60;
+  padding: 10px 16px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background-color: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  transform: translateY(-160%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
 /* Header */
 .site-header {
   position: fixed;
@@ -545,6 +564,16 @@ a:hover {
   color: var(--about-ink);
 }
 
+:root[data-theme='dark'] .code-surface--on-about {
+  background-color: color-mix(in srgb, var(--paper) 65%, var(--about-surface));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .code-surface--on-about {
+    background-color: color-mix(in srgb, var(--paper) 65%, var(--about-surface));
+  }
+}
+
 .code-surface--wrap {
   white-space: pre-wrap;
   word-break: break-word;
@@ -755,9 +784,38 @@ a:hover {
   margin-bottom: calc(var(--space-4) * var(--space-factor));
 }
 
-.matrix-filter-tabs {
+.matrix-filter-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
   max-width: 100%;
-  overflow-x: auto;
+}
+
+.matrix-filter-btn {
+  appearance: none;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background-color: var(--surface-raised);
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--hub-ease), background-color var(--duration-fast) var(--hub-ease), color var(--duration-fast) var(--hub-ease);
+}
+
+.matrix-filter-btn:hover {
+  border-color: var(--control-border);
+  color: var(--ink);
+}
+
+.matrix-filter-btn[aria-pressed='true'] {
+  border-color: var(--accent-solid);
+  background-color: color-mix(in srgb, var(--accent-solid) 10%, var(--surface-raised));
+  color: var(--accent-text);
+  font-weight: 600;
 }
 
 .matrix-pkg {
@@ -1161,4 +1219,15 @@ a:hover {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+:root[data-motion='reduced'] {
+  scroll-behavior: auto;
+}
+
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
 }

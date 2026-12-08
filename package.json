@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4173",
     "build": "tsc -b && vite build",
+    "test": "node --test tests/*.test.ts",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "audit:design-system": "hds-audit .",
-    "verify": "npm run build && npm run audit:design-system"
+    "verify": "npm run build && npm test && npm run audit:design-system"
   },
   "dependencies": {
     "@hyeonse/design-system": "https://design-system.hyeonse.dev/releases/hyeonse-design-system-0.5.0.tgz",

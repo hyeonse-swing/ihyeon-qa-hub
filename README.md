@@ -6,13 +6,13 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 
 ## Covered npm packages
 
-- `@ihyeon/browser-error-log-protocol` (`0.2.39`)
-- `@ihyeon/browser-error-log` (`0.2.39`)
-- `@ihyeon/browser-error-log-react` (`0.2.39`)
-- `@ihyeon/error-to-test` (`0.5.16`)
-- `@ihyeon/flow-qa` (`0.13.0`)
-- `@ihyeon/demo-video` (`0.2.0`)
-- `@ihyeon/return-review-console` (`0.4.3`)
+- `@ihyeon/browser-error-log-protocol` (`0.2.40`)
+- `@ihyeon/browser-error-log` (`0.2.40`)
+- `@ihyeon/browser-error-log-react` (`0.2.40`)
+- `@ihyeon/error-to-test` (`0.5.17`)
+- `@ihyeon/flow-qa` (`0.14.0`)
+- `@ihyeon/demo-video` (`0.3.0`)
+- `@ihyeon/return-review-console` (`0.4.4`)
 
 ## Development and verification
 
@@ -24,4 +24,4 @@ npm run dev
 npm run verify
 ```
 
-`npm run verify` runs `tsc -b`, `vite build`, and `hds-audit .`.
+`npm run verify` runs `tsc -b`, `vite build`, `npm test`, and `hds-audit .`.

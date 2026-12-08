@@ -1,0 +1,260 @@
+import { PACKAGES, type Locale, type PackageInfo } from '../data/ecosystem.ts';
+
+export type FrameworkChoice = 'none' | 'vanilla' | 'react';
+export type CollectorChoice = 'selfHosted' | 'custom';
+export type PackageManager = 'npm' | 'pnpm';
+
+export interface StackOptions {
+  framework: FrameworkChoice;
+  collector: CollectorChoice;
+  useErrorToTest: boolean;
+  useFlowQa: boolean;
+  useDemoVideo: boolean;
+  useReturnConsole: boolean;
+  pm: PackageManager;
+  locale: Locale;
+}
+
+export interface IncludedPackage extends PackageInfo {
+  isAuto: boolean;
+}
+
+export interface StackPlan {
+  nodeBaseline: string;
+  peerConstraint: string;
+  installCommand: string;
+  wiringSnippet: string;
+  skillCommand: string | null;
+  includedList: IncludedPackage[];
+}
+
+export function buildStackPlan(options: StackOptions): StackPlan {
+  const {
+    framework,
+    collector,
+    useErrorToTest,
+    useFlowQa,
+    useDemoVideo,
+    useReturnConsole,
+    pm,
+    locale,
+  } = options;
+
+  const appPkgs: string[] = [];
+  const devPkgs: string[] = [];
+  const autoDeps: string[] = [];
+
+  if (framework !== 'none') {
+    appPkgs.push('@ihyeon/browser-error-log');
+    if (framework === 'react') {
+      appPkgs.push('@ihyeon/browser-error-log-react');
+    }
+    if (collector === 'custom') {
+      appPkgs.push('@ihyeon/browser-error-log-protocol');
+    } else {
+      autoDeps.push('@ihyeon/browser-error-log-protocol');
+    }
+  }
+
+  if (useErrorToTest) {
+    devPkgs.push('@ihyeon/error-to-test');
+  }
+  if (useFlowQa) {
+    devPkgs.push('@ihyeon/flow-qa');
+  }
+  if (useDemoVideo) {
+    devPkgs.push('@ihyeon/demo-video');
+  }
+  if (useReturnConsole) {
+    devPkgs.push('@ihyeon/return-review-console');
+  }
+
+  const requiresStrictNode = useErrorToTest || useFlowQa || useDemoVideo;
+  const nodeBaseline = requiresStrictNode
+    ? 'Node 24.22.3 LTS (or ^22.23.5 / >=26.13.1)'
+    : useReturnConsole
+      ? 'Node >=22.13.0 (24.22.3 LTS recommended)'
+      : framework !== 'none' && collector === 'selfHosted'
+        ? 'Node 24.22.3 LTS for SQLite collector'
+        : framework !== 'none'
+          ? 'Browser ESM/CJS (any Node for build)'
+          : locale === 'ko'
+            ? '선택된 패키지 없음'
+            : 'No package selected';
+
+  const prereqs: string[] = [];
+  if (framework === 'react') {
+    prereqs.push('react >=18 <20');
+  }
+  if (useDemoVideo) {
+    prereqs.push('Chromium + FFmpeg (libx264) + FFprobe');
+  }
+  const peerConstraint =
+    prereqs.length > 0
+      ? prereqs.join(' · ')
+      : locale === 'ko'
+        ? '추가 프레임워크·시스템 제약 없음'
+        : 'No extra framework or system prerequisite';
+
+  const addCmd = pm === 'npm' ? 'npm install' : 'pnpm add';
+  const addDevCmd = pm === 'npm' ? 'npm install -D' : 'pnpm add -D';
+  const execPrefix = pm === 'npm' ? 'npx --no-install' : 'pnpm exec';
+  const runPrefix = pm === 'npm' ? 'npx' : 'pnpm exec';
+
+  const installLines: string[] = [];
+  if (appPkgs.length > 0) {
+    installLines.push(`${addCmd} ${appPkgs.join(' ')}`);
+  }
+  if (devPkgs.length > 0) {
+    installLines.push(`${addDevCmd} ${devPkgs.join(' ')}`);
+  }
+  if (useFlowQa) {
+    installLines.push(`${execPrefix} flow-qa browser install`);
+  }
+  if (useDemoVideo) {
+    installLines.push(`${execPrefix} demo-video install-browser`);
+    installLines.push(`${execPrefix} demo-video doctor`);
+  }
+
+  const wiringParts: string[] = [];
+  if (framework === 'react') {
+    wiringParts.push(
+      `import { init } from '@ihyeon/browser-error-log';
+import { BrowserErrorBoundary } from '@ihyeon/browser-error-log-react';
+
+export const errorLog = init({
+  project: 'my-web',
+  environment: 'staging',
+  release: '1.0.0',
+  endpoint: '${collector === 'selfHosted' ? 'http://127.0.0.1:4319/api/events' : 'https://collector.example.com/api/events'}',
+});
+
+// Keep { project, eventId } for optional Error to Test lookup or recovery UI
+<BrowserErrorBoundary
+  client={errorLog}
+  onCaptured={(ref) => console.info('Error ref:', JSON.stringify(ref))}
+  fallback={<p>Something went wrong.</p>}
+>
+  <App />
+</BrowserErrorBoundary>;`,
+    );
+  } else if (framework === 'vanilla') {
+    wiringParts.push(
+      `import { init } from '@ihyeon/browser-error-log';
+
+export const errorLog = init({
+  project: 'my-web',
+  environment: 'staging',
+  release: '1.0.0',
+  endpoint: '${collector === 'selfHosted' ? 'http://127.0.0.1:4319/api/events' : 'https://collector.example.com/api/events'}',
+});
+
+const ref = errorLog.captureError(new Error('Checkout failed'));
+// Use standalone with the viewer, or pass JSON.stringify(ref) to Error to Test`,
+    );
+  }
+
+  if (framework !== 'none' && collector === 'custom') {
+    wiringParts.push(
+      `// Validate incoming v1 collector batches with the shared protocol
+import type { BrowserErrorEventV1 } from '@ihyeon/browser-error-log-protocol';`,
+    );
+  }
+
+  if (useErrorToTest) {
+    if (framework === 'none') {
+      wiringParts.push(
+        `# Standalone Error to Test from a pasted error message (no SDK required)
+${runPrefix} error-to-test analyze \\
+  --error "TypeError: item is undefined" \\
+  --page /items --runtime browser \\
+  --out .qa/analysis
+${runPrefix} error-to-test review .qa/analysis --out .qa/reviewed`,
+      );
+    } else {
+      wiringParts.push(
+        `# Analyze exported Browser Error Log JSON and review locally
+${runPrefix} error-to-test analyze --input captured.json --out .qa/analysis
+${runPrefix} error-to-test review .qa/analysis --input captured.json --out .qa/reviewed`,
+      );
+    }
+  }
+
+  if (useFlowQa) {
+    if (!useErrorToTest) {
+      wiringParts.push(
+        `# Standalone Flow QA (local UI demo or cross-environment recorded journey)
+${runPrefix} flow-qa ui --demo
+${runPrefix} flow-qa journey ./suite.json --record --out ./saved-run`,
+      );
+    } else {
+      wiringParts.push(
+        `# Run reviewed Flow QA suite and compare runs step-by-step
+${runPrefix} flow-qa run --workspace .qa/reviewed/workspace --require-pass
+${runPrefix} flow-qa compare .flowqa/runs/run-a .flowqa/runs/run-b --workspace .qa/reviewed/workspace`,
+      );
+    }
+  }
+
+  if (useDemoVideo) {
+    if (useFlowQa) {
+      wiringParts.push(
+        `# Validate saved two-file Flow QA run and render captioned H.264 MP4
+${runPrefix} demo-video replay ./saved-run --case TC-001 --out ./demo.mp4 --dry-run
+${runPrefix} demo-video replay ./saved-run --case TC-001 --out ./demo.mp4 --lang ${locale}`,
+      );
+    } else {
+      wiringParts.push(
+        `# Standalone Demo Video for GitHub PRs, web URLs or existing saved-run JSONs
+${runPrefix} demo-video install-skills
+# Then in Codex: $demo-video Record the flow at https://example.com.`,
+      );
+    }
+  }
+
+  if (useReturnConsole) {
+    wiringParts.push(
+      `# Run Return Desk standalone locally with SQLite persistence & backup
+${runPrefix} return-review-console`,
+    );
+  }
+
+  const skillLines: string[] = [];
+  const agentCopies: string[] = [];
+  if (framework !== 'none') {
+    agentCopies.push(
+      'cp -R node_modules/@ihyeon/browser-error-log/skills/browser-error-log .agents/skills/browser-error-log',
+    );
+  }
+  if (useErrorToTest) {
+    agentCopies.push(
+      'cp -R node_modules/@ihyeon/error-to-test/skills/error-to-test .agents/skills/error-to-test',
+    );
+  }
+  if (useFlowQa) {
+    agentCopies.push('cp -R node_modules/@ihyeon/flow-qa/skills/flow-qa .agents/skills/flow-qa');
+  }
+  if (agentCopies.length > 0) {
+    skillLines.push('mkdir -p .agents/skills', ...agentCopies);
+  }
+  if (useDemoVideo) {
+    skillLines.push(`${execPrefix} demo-video install-skills`);
+  }
+
+  const includedList = PACKAGES.filter(
+    (pkg) =>
+      appPkgs.includes(pkg.name) || devPkgs.includes(pkg.name) || autoDeps.includes(pkg.name),
+  ).map((pkg) => ({
+    ...pkg,
+    isAuto: autoDeps.includes(pkg.name),
+  }));
+
+  return {
+    nodeBaseline,
+    peerConstraint,
+    installCommand: installLines.join('\n'),
+    wiringSnippet: wiringParts.join('\n\n'),
+    skillCommand: skillLines.length > 0 ? skillLines.join('\n') : null,
+    includedList,
+  };
+}
