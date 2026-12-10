@@ -69,18 +69,24 @@ export function buildStackPlan(options: StackOptions): StackPlan {
     devPkgs.push('@ihyeon/return-review-console');
   }
 
-  const requiresStrictNode = useErrorToTest || useFlowQa || useDemoVideo;
-  const nodeBaseline = requiresStrictNode
-    ? 'Node 24.22.3 LTS (or ^22.23.5 / >=26.13.1)'
-    : useReturnConsole
-      ? 'Node >=22.13.0 (24.22.3 LTS recommended)'
-      : framework !== 'none' && collector === 'selfHosted'
-        ? 'Node 24.22.3 LTS for SQLite collector'
-        : framework !== 'none'
-          ? 'Browser ESM/CJS (any Node for build)'
-          : locale === 'ko'
-            ? '선택된 패키지 없음'
-            : 'No package selected';
+  const nodeBaseline =
+    useDemoVideo && useFlowQa
+      ? 'Node 24.22.3 LTS (or ^22.22.3 / >=26.13.1)'
+      : useDemoVideo
+        ? 'Node 24.22.3 LTS (or ^22.13.0 / >=26.13.1)'
+        : useFlowQa
+          ? 'Node 24.22.3 LTS (or ^22.22.3 / ^24.8.0 / >=26.0.0)'
+          : useErrorToTest
+            ? 'Node 24.22.3 LTS (or ^22.13.0 / ^24.0.0 / >=26.0.0)'
+            : useReturnConsole
+              ? 'Node >=22.13.0 (24.22.3 LTS recommended)'
+              : framework !== 'none' && collector === 'selfHosted'
+                ? 'Node 24.22.3 LTS for SQLite collector'
+                : framework !== 'none'
+                  ? 'Browser ESM/CJS (any Node for build)'
+                  : locale === 'ko'
+                    ? '선택된 패키지 없음'
+                    : 'No package selected';
 
   const prereqs: string[] = [];
   if (framework === 'react') {
@@ -120,7 +126,7 @@ export function buildStackPlan(options: StackOptions): StackPlan {
   if (framework === 'react') {
     wiringParts.push(
       `import { init } from '@ihyeon/browser-error-log';
-import { BrowserErrorBoundary } from '@ihyeon/browser-error-log-react';
+import { ErrorBoundary } from '@ihyeon/browser-error-log-react';
 
 export const errorLog = init({
   project: 'my-web',
@@ -130,13 +136,13 @@ export const errorLog = init({
 });
 
 // Keep { project, eventId } for optional Error to Test lookup or recovery UI
-<BrowserErrorBoundary
+<ErrorBoundary
   client={errorLog}
-  onCaptured={(ref) => console.info('Error ref:', JSON.stringify(ref))}
+  onCapture={(ref) => console.info('Error ref:', JSON.stringify(ref))}
   fallback={<p>Something went wrong.</p>}
 >
   <App />
-</BrowserErrorBoundary>;`,
+</ErrorBoundary>;`,
     );
   } else if (framework === 'vanilla') {
     wiringParts.push(
@@ -149,7 +155,7 @@ export const errorLog = init({
   endpoint: '${collector === 'selfHosted' ? 'http://127.0.0.1:4319/api/events' : 'https://collector.example.com/api/events'}',
 });
 
-const ref = errorLog.captureError(new Error('Checkout failed'));
+const ref = errorLog.captureExceptionWithReference(new Error('Checkout failed'));
 // Use standalone with the viewer, or pass JSON.stringify(ref) to Error to Test`,
     );
   }
@@ -157,7 +163,7 @@ const ref = errorLog.captureError(new Error('Checkout failed'));
   if (framework !== 'none' && collector === 'custom') {
     wiringParts.push(
       `// Validate incoming v1 collector batches with the shared protocol
-import type { BrowserErrorEventV1 } from '@ihyeon/browser-error-log-protocol';`,
+import { validateEventBatch, type ErrorEventRecord } from '@ihyeon/browser-error-log-protocol';`,
     );
   }
 
