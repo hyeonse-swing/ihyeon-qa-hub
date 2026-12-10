@@ -7,13 +7,17 @@ test('all seven @ihyeon packages are registered with unique IDs and current vers
   assert.equal(PACKAGES.length, 7);
   const byId = new Map(PACKAGES.map((pkg) => [pkg.id, pkg]));
   assert.equal(byId.size, 7);
-  assert.equal(byId.get('protocol')?.version, '0.2.40');
-  assert.equal(byId.get('sdk')?.version, '0.2.40');
-  assert.equal(byId.get('react')?.version, '0.2.40');
-  assert.equal(byId.get('error-to-test')?.version, '0.5.17');
-  assert.equal(byId.get('flow-qa')?.version, '0.14.0');
-  assert.equal(byId.get('demo-video')?.version, '0.3.0');
-  assert.equal(byId.get('return-review-console')?.version, '0.4.4');
+  assert.equal(byId.get('protocol')?.version, '0.2.41');
+  assert.equal(byId.get('sdk')?.version, '0.2.41');
+  assert.equal(byId.get('react')?.version, '0.2.41');
+  assert.equal(byId.get('error-to-test')?.version, '0.5.19');
+  assert.equal(byId.get('flow-qa')?.version, '0.15.3');
+  assert.equal(byId.get('demo-video')?.version, '0.4.1');
+  assert.equal(byId.get('return-review-console')?.version, '0.4.5');
+  assert.deepEqual(byId.get('demo-video')?.directDeps, ['playwright']);
+  assert.equal(byId.get('error-to-test')?.nodeRange, '^22.13.0 || ^24.0.0 || >=26.0.0');
+  assert.equal(byId.get('flow-qa')?.nodeRange, '^22.22.3 || ^24.8.0 || >=26.0.0');
+  assert.equal(byId.get('demo-video')?.nodeRange, '^22.13.0 || ^24.22.3 || >=26.13.1');
 
   for (const rule of CONTRACT_RULES) {
     for (const pkg of PACKAGES) {
