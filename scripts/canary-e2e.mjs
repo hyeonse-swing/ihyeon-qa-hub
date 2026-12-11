@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import {
   copyFile,
   mkdir,
@@ -15,34 +16,72 @@ import {
 } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
-const NPM_CMD = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const IS_WINDOWS = process.platform === 'win32';
+const NPM_CMD = IS_WINDOWS ? 'npm.cmd' : 'npm';
+const FFPROBE_CMD =
+  process.env.FFPROBE_PATH || (IS_WINDOWS ? 'ffprobe.exe' : 'ffprobe');
 
 function log(message) {
   process.stderr.write(`[canary-e2e] ${message}\n`);
 }
 
+function buildChildEnv(overrides = {}) {
+  const env = { ...process.env, ...overrides };
+  if (env.PLAYWRIGHT_BROWSERS_PATH !== undefined) {
+    const trimmed = String(env.PLAYWRIGHT_BROWSERS_PATH).trim();
+    if (!trimmed) {
+      delete env.PLAYWRIGHT_BROWSERS_PATH;
+    } else if (trimmed !== '0') {
+      env.PLAYWRIGHT_BROWSERS_PATH = resolve(trimmed);
+    }
+  }
+  return env;
+}
+
+function resolveNpmCliPath() {
+  const envExecPath = process.env.npm_execpath;
+  if (
+    envExecPath &&
+    /\.(c|m)?js$/i.test(envExecPath) &&
+    existsSync(envExecPath)
+  ) {
+    return envExecPath;
+  }
+  const nodeDir = dirname(process.execPath);
+  const candidates = IS_WINDOWS
+    ? [join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js')]
+    : [
+        join(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+        join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+      ];
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
+}
+
 async function runCmd(command, args, options = {}) {
   const {
     cwd,
-    env = process.env,
+    env = buildChildEnv(),
     timeout = 300_000,
     allowExitCodes = [0],
+    shell = IS_WINDOWS && /\.(cmd|bat)$/i.test(command),
   } = options;
   try {
     const result = await execFileAsync(command, args, {
       cwd,
       env,
       timeout,
+      shell,
+      windowsHide: true,
       maxBuffer: 20 * 1024 * 1024,
     });
     return { code: 0, stdout: result.stdout, stderr: result.stderr };
   } catch (error) {
-    const code = typeof error.code === 'number' ? error.code : 1;
-    if (allowExitCodes.includes(code)) {
+    const code = typeof error.code === 'number' ? error.code : null;
+    if (code !== null && allowExitCodes.includes(code)) {
       return {
         code,
         stdout: error.stdout ?? '',
@@ -50,8 +89,9 @@ async function runCmd(command, args, options = {}) {
       };
     }
     const detail = [
-      `Command failed (${code}): ${command} ${args.join(' ')}`,
+      `Command failed (${error.code ?? 'unknown'}): ${command} ${args.join(' ')}`,
       cwd ? `cwd: ${cwd}` : '',
+      error.message ? `--- error ---\n${error.message}` : '',
       error.stdout ? `--- stdout ---\n${error.stdout}` : '',
       error.stderr ? `--- stderr ---\n${error.stderr}` : '',
     ]
@@ -59,6 +99,17 @@ async function runCmd(command, args, options = {}) {
       .join('\n');
     throw new Error(detail, { cause: error });
   }
+}
+
+async function runNpm(args, options = {}) {
+  const npmCliPath = resolveNpmCliPath();
+  if (npmCliPath) {
+    return runCmd(process.execPath, [npmCliPath, ...args], options);
+  }
+  return runCmd(NPM_CMD, args, {
+    ...options,
+    shell: IS_WINDOWS,
+  });
 }
 
 async function setupConsumer(rootDir, name, packages) {
@@ -72,18 +123,10 @@ async function setupConsumer(rootDir, name, packages) {
     'utf8',
   );
   log(`Installing ${packages.join(', ')} into ${name} (isolated cache)`);
-  await runCmd(
-    NPM_CMD,
-    [
-      'install',
-      '--no-audit',
-      '--no-fund',
-      '--cache',
-      cacheDir,
-      ...packages,
-    ],
-    { cwd: dir },
-  );
+  await runNpm(['install', '--no-audit', '--no-fund', ...packages], {
+    cwd: dir,
+    env: buildChildEnv({ npm_config_cache: cacheDir }),
+  });
   return dir;
 }
 
@@ -111,9 +154,28 @@ async function listInstalledPackages(consumerDir) {
   return names.sort();
 }
 
-function binPath(consumerDir, binName) {
-  const ext = process.platform === 'win32' ? '.cmd' : '';
+function binShimPath(consumerDir, binName) {
+  const ext = IS_WINDOWS ? '.cmd' : '';
   return join(consumerDir, 'node_modules', '.bin', `${binName}${ext}`);
+}
+
+async function resolvePackageBinScript(consumerDir, pkgName, binName) {
+  const shimStat = await stat(binShimPath(consumerDir, binName));
+  assert.ok(shimStat.isFile(), `Expected bin shim to exist for ${binName}`);
+  const pkg = await readInstalledPackageJson(consumerDir, pkgName);
+  const relBin = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.[binName];
+  assert.ok(
+    typeof relBin === 'string' && relBin.length > 0,
+    `Expected bin "${binName}" entry in ${pkgName}/package.json`,
+  );
+  const binScript = join(consumerDir, 'node_modules', ...pkgName.split('/'), relBin);
+  const scriptStat = await stat(binScript);
+  assert.ok(scriptStat.isFile(), `Expected bin script file to exist: ${binScript}`);
+  return binScript;
+}
+
+function runNodeBin(binScript, args, options = {}) {
+  return runCmd(process.execPath, [binScript, ...args], options);
 }
 
 async function startSyntheticTargetServer() {
@@ -173,11 +235,11 @@ async function startSyntheticTargetServer() {
   };
 }
 
-async function startReturnConsoleProcess(consumerDir, dataDir) {
+async function startReturnConsoleProcess(consumerDir, dataDir, returnsBin) {
   const child = spawn(
     process.execPath,
     [
-      join(consumerDir, 'node_modules', '@ihyeon', 'return-review-console', 'bin', 'return-review-console.mjs'),
+      returnsBin,
       '--port',
       '0',
       '--data-dir',
@@ -185,15 +247,24 @@ async function startReturnConsoleProcess(consumerDir, dataDir) {
     ],
     {
       cwd: consumerDir,
-      env: { ...process.env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' },
+      env: buildChildEnv({ LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', LC_MESSAGES: 'en_US.UTF-8' }),
       stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
     },
   );
 
   let stdout = '';
   let stderr = '';
-  const url = await new Promise((resolve, reject) => {
+  const url = await new Promise((resolveUrl, reject) => {
+    const cleanup = () => {
+      clearTimeout(timeout);
+      child.stdout.off('data', onData);
+      child.off('exit', onEarlyExit);
+      child.off('error', onError);
+    };
+
     const timeout = setTimeout(() => {
+      cleanup();
       reject(new Error(`Timed out waiting for return-review-console to start.\nstdout: ${stdout}\nstderr: ${stderr}`));
     }, 15_000);
 
@@ -201,33 +272,65 @@ async function startReturnConsoleProcess(consumerDir, dataDir) {
       stdout += chunk.toString('utf8');
       const match = stdout.match(/http:\/\/127\.0\.0\.1:(\d+)/);
       if (match) {
-        clearTimeout(timeout);
-        resolve(match[0]);
+        cleanup();
+        resolveUrl(match[0]);
       }
+    };
+
+    const onEarlyExit = (code) => {
+      cleanup();
+      reject(new Error(`return-review-console exited early (${code}).\nstdout: ${stdout}\nstderr: ${stderr}`));
+    };
+
+    const onError = (error) => {
+      cleanup();
+      reject(new Error(`return-review-console failed to spawn: ${error.message}`, { cause: error }));
     };
 
     child.stdout.on('data', onData);
     child.stderr.on('data', (chunk) => {
       stderr += chunk.toString('utf8');
     });
-    child.once('exit', (code) => {
-      clearTimeout(timeout);
-      reject(new Error(`return-review-console exited early (${code}).\nstdout: ${stdout}\nstderr: ${stderr}`));
-    });
+    child.once('exit', onEarlyExit);
+    child.once('error', onError);
   });
 
   const stop = async () => {
-    if (child.exitCode !== null) return;
-    await new Promise((resolve) => {
-      const killTimer = setTimeout(() => {
-        child.kill('SIGKILL');
-      }, 5_000);
-      child.once('exit', () => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    await new Promise((resolveStop) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
         clearTimeout(killTimer);
-        resolve();
+        clearTimeout(giveUpTimer);
+        resolveStop();
+      };
+      const killTimer = setTimeout(() => {
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          finish();
+        }
+      }, 5_000);
+      const giveUpTimer = setTimeout(() => {
+        finish();
+      }, 10_000);
+      child.once('close', finish);
+      child.once('exit', () => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
       });
-      child.kill('SIGTERM');
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        finish();
+      }
     });
+    if (IS_WINDOWS) {
+      // Allow Windows to release SQLite DB/WAL file handles after process termination.
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
+    }
   };
 
   return { child, url, stop };
@@ -476,9 +579,9 @@ async function runStep2Ett(rootDir, artifactsDir, belResult) {
 
   const analysisDir = join(artifactsDir, 'ett-analysis');
   const preparedDir = join(artifactsDir, 'ett-prepared-workspace');
-  const ettBin = binPath(dir, 'error-to-test');
+  const ettBin = await resolvePackageBinScript(dir, '@ihyeon/error-to-test', 'error-to-test');
 
-  await runCmd(
+  await runNodeBin(
     ettBin,
     [
       'analyze',
@@ -493,7 +596,7 @@ async function runStep2Ett(rootDir, artifactsDir, belResult) {
     { cwd: dir },
   );
 
-  await runCmd(
+  await runNodeBin(
     ettBin,
     [
       'verify',
@@ -510,7 +613,7 @@ async function runStep2Ett(rootDir, artifactsDir, belResult) {
     project: belResult.project,
     eventId: belResult.eventId,
   });
-  const traceRes = await runCmd(
+  const traceRes = await runNodeBin(
     ettBin,
     ['trace', analysisDir, '--reference', reference, '--format', 'json'],
     { cwd: dir },
@@ -519,7 +622,7 @@ async function runStep2Ett(rootDir, artifactsDir, belResult) {
   assert.equal(trace.found, true, `Expected trace.found === true for ${reference}`);
   assert.equal(trace.lookup?.eventId ?? trace.eventId, belResult.eventId);
 
-  await runCmd(
+  await runNodeBin(
     ettBin,
     [
       'prepare-run',
@@ -560,9 +663,9 @@ async function runStep2Ett(rootDir, artifactsDir, belResult) {
 async function runStep3Flow(rootDir, artifactsDir, ettResult, targetUrl) {
   const dir = await setupConsumer(rootDir, 'consumer-flow', ['@ihyeon/flow-qa@latest']);
   const pkg = await readInstalledPackageJson(dir, '@ihyeon/flow-qa');
-  const flowBin = binPath(dir, 'flow-qa');
+  const flowBin = await resolvePackageBinScript(dir, '@ihyeon/flow-qa', 'flow-qa');
 
-  const versionRes = await runCmd(flowBin, ['--version'], { cwd: dir });
+  const versionRes = await runNodeBin(flowBin, ['--version'], { cwd: dir });
   assert.equal(versionRes.stdout.trim(), pkg.version, 'flow-qa --version must match package.json');
 
   // Verify ESM + CJS require()
@@ -595,8 +698,8 @@ async function runStep3Flow(rootDir, artifactsDir, ettResult, targetUrl) {
   );
 
   const workspaceDir = join(artifactsDir, 'flow-workspace');
-  await runCmd(flowBin, ['init', workspaceDir], { cwd: dir });
-  await runCmd(
+  await runNodeBin(flowBin, ['init', workspaceDir], { cwd: dir });
+  await runNodeBin(
     flowBin,
     ['connect', 'canary-web', '--url', targetUrl, '--workspace', workspaceDir],
     { cwd: dir },
@@ -610,7 +713,7 @@ async function runStep3Flow(rootDir, artifactsDir, ettResult, targetUrl) {
   await copyFile(ettResult.flowPath, workspaceFlowPath);
   await copyFile(ettResult.suitePath, workspaceSuitePath);
 
-  await runCmd(
+  await runNodeBin(
     flowBin,
     ['validate', workspaceSuiteRel, '--workspace', workspaceDir],
     { cwd: dir },
@@ -624,7 +727,7 @@ async function runStep3Flow(rootDir, artifactsDir, ettResult, targetUrl) {
     '--workspace',
     workspaceDir,
   ];
-  let runRes = await runCmd(flowBin, runArgs, {
+  let runRes = await runNodeBin(flowBin, runArgs, {
     cwd: dir,
     allowExitCodes: [0, 1, 2],
   });
@@ -635,8 +738,8 @@ async function runStep3Flow(rootDir, artifactsDir, ettResult, targetUrl) {
     )
   ) {
     log('Flow QA Chromium missing; installing Chromium via flow-qa browser install...');
-    await runCmd(flowBin, ['browser', 'install'], { cwd: dir });
-    runRes = await runCmd(flowBin, runArgs, { cwd: dir });
+    await runNodeBin(flowBin, ['browser', 'install'], { cwd: dir });
+    runRes = await runNodeBin(flowBin, runArgs, { cwd: dir });
   }
   assert.equal(
     runRes.code,
@@ -685,7 +788,7 @@ async function runStep4Video(rootDir, artifactsDir, flowResult) {
   const dir = await setupConsumer(rootDir, 'consumer-video', ['@ihyeon/demo-video@latest']);
   const pkg = await readInstalledPackageJson(dir, '@ihyeon/demo-video');
   const installed = await listInstalledPackages(dir);
-  const videoBin = binPath(dir, 'demo-video');
+  const videoBin = await resolvePackageBinScript(dir, '@ihyeon/demo-video', 'demo-video');
 
   assert.equal(
     installed.length,
@@ -698,7 +801,7 @@ async function runStep4Video(rootDir, artifactsDir, flowResult) {
     '@ihyeon/flow-qa must NOT be installed with @ihyeon/demo-video',
   );
 
-  const versionRes = await runCmd(videoBin, ['--version'], { cwd: dir });
+  const versionRes = await runNodeBin(videoBin, ['--version'], { cwd: dir });
   assert.equal(versionRes.stdout.trim(), pkg.version, 'demo-video --version must match package.json');
 
   // Verify ESM + CJS require()
@@ -733,15 +836,16 @@ async function runStep4Video(rootDir, artifactsDir, flowResult) {
   );
 
   // Check doctor (and install Chromium if needed)
-  let doctorRes = await runCmd(videoBin, ['doctor'], {
+  let doctorRes = await runNodeBin(videoBin, ['doctor'], {
     cwd: dir,
     allowExitCodes: [0, 1],
   });
   if (doctorRes.code !== 0) {
-    if (/chromium|browser/i.test(`${doctorRes.stdout}\n${doctorRes.stderr}`)) {
+    const doctorOutput = `${doctorRes.stdout}\n${doctorRes.stderr}`;
+    if (/(?:error|missing|fail)[^\n]*(?:chromium|browser)|executable doesn't exist/i.test(doctorOutput)) {
       log('Demo Video Chromium missing; running demo-video install-browser...');
-      await runCmd(videoBin, ['install-browser'], { cwd: dir });
-      doctorRes = await runCmd(videoBin, ['doctor'], { cwd: dir });
+      await runNodeBin(videoBin, ['install-browser'], { cwd: dir });
+      doctorRes = await runNodeBin(videoBin, ['doctor'], { cwd: dir });
     } else {
       throw new Error(`demo-video doctor failed:\n${doctorRes.stdout}\n${doctorRes.stderr}`);
     }
@@ -756,7 +860,7 @@ async function runStep4Video(rootDir, artifactsDir, flowResult) {
   assert.deepEqual(handoffFiles, ['qa-report.json', 'suite.json']);
 
   const mp4Path = join(artifactsDir, 'canary-replay.mp4');
-  await runCmd(
+  await runNodeBin(
     videoBin,
     ['replay', handoffDir, '--case', flowResult.caseId, '--out', mp4Path],
     { cwd: dir },
@@ -766,7 +870,7 @@ async function runStep4Video(rootDir, artifactsDir, flowResult) {
   assert.ok(mp4Stat.size > 0, 'Generated MP4 must be non-empty');
 
   const probeRes = await runCmd(
-    'ffprobe',
+    FFPROBE_CMD,
     ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', mp4Path],
     { cwd: dir },
   );
@@ -812,7 +916,11 @@ async function runStep5Returns(rootDir, artifactsDir) {
   ]);
   const pkg = await readInstalledPackageJson(dir, '@ihyeon/return-review-console');
   const installed = await listInstalledPackages(dir);
-  const returnsBin = binPath(dir, 'return-review-console');
+  const returnsBin = await resolvePackageBinScript(
+    dir,
+    '@ihyeon/return-review-console',
+    'return-review-console',
+  );
 
   assert.equal(
     Object.keys(pkg.dependencies ?? {}).length,
@@ -821,18 +929,28 @@ async function runStep5Returns(rootDir, artifactsDir) {
   );
   assert.deepEqual(installed, ['@ihyeon/return-review-console']);
 
-  const versionRes = await runCmd(returnsBin, ['--version'], { cwd: dir });
+  const versionRes = await runNodeBin(returnsBin, ['--version'], { cwd: dir });
   assert.equal(versionRes.stdout.trim(), pkg.version);
 
-  const enHelp = await runCmd(returnsBin, ['--help'], {
+  const enHelp = await runNodeBin(returnsBin, ['--help'], {
     cwd: dir,
-    env: { ...process.env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', LC_MESSAGES: 'en_US.UTF-8' },
+    env: buildChildEnv({
+      LANG: 'en_US.UTF-8',
+      LC_ALL: 'en_US.UTF-8',
+      LC_MESSAGES: 'en_US.UTF-8',
+      LANGUAGE: 'en',
+    }),
   });
   assert.match(enHelp.stdout, /Usage:|Return Review Console/i, 'EN --help should render English output');
 
-  const koHelp = await runCmd(returnsBin, ['--help'], {
+  const koHelp = await runNodeBin(returnsBin, ['--help'], {
     cwd: dir,
-    env: { ...process.env, LANG: 'ko_KR.UTF-8', LC_ALL: 'ko_KR.UTF-8', LC_MESSAGES: 'ko_KR.UTF-8' },
+    env: buildChildEnv({
+      LANG: 'ko_KR.UTF-8',
+      LC_ALL: 'ko_KR.UTF-8',
+      LC_MESSAGES: 'ko_KR.UTF-8',
+      LANGUAGE: 'ko',
+    }),
   });
   assert.match(koHelp.stdout, /사용법|반품 검수 콘솔/, 'KO --help should render Korean output');
 
@@ -870,7 +988,7 @@ async function runStep5Returns(rootDir, artifactsDir) {
   let heldReturnId = null;
 
   try {
-    proc1 = await startReturnConsoleProcess(dir, dataDir);
+    proc1 = await startReturnConsoleProcess(dir, dataDir, returnsBin);
     const listRes = await fetch(`${proc1.url}/api/returns`);
     assert.equal(listRes.status, 200);
     const { records } = await listRes.json();
@@ -900,7 +1018,7 @@ async function runStep5Returns(rootDir, artifactsDir) {
     proc1 = null;
 
     // Restart server on the same --data-dir and confirm persistence
-    proc2 = await startReturnConsoleProcess(dir, dataDir);
+    proc2 = await startReturnConsoleProcess(dir, dataDir, returnsBin);
     const afterRes = await fetch(`${proc2.url}/api/returns/${heldReturnId}`);
     assert.equal(afterRes.status, 200);
     const afterPayload = await afterRes.json();
@@ -1000,7 +1118,12 @@ async function main() {
       await syntheticServer.close();
     }
     if (process.env.CANARY_KEEP_TEMP !== '1') {
-      await rm(rootDir, { recursive: true, force: true });
+      await rm(rootDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     } else {
       log(`Kept temp directory: ${rootDir}`);
     }
