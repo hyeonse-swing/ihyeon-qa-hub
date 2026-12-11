@@ -10,26 +10,60 @@ permissions:
 
 jobs:
   canary-e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    name: Canary E2E (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
-      - name: Install FFmpeg and FFprobe
+      - name: Install FFmpeg and FFprobe (Ubuntu)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
 
-      - name: Install Playwright Chromium and OS dependencies
+      - name: Install FFmpeg and FFprobe (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install ffmpeg --no-progress -y
+          $chocoBin = "C:\ProgramData\chocolatey\bin"
+          if ((Test-Path $chocoBin) -and -not ($env:PATH -split ';' | Where-Object { $_ -ieq $chocoBin })) {
+            "$chocoBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $env:PATH = "$chocoBin;$env:PATH"
+          }
+          if (-not (Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            throw "ffprobe not found on PATH after choco install ffmpeg"
+          }
+          (ffmpeg -version | Select-Object -First 1)
+          (ffprobe -version | Select-Object -First 1)
+
+      - name: Install Playwright Chromium (Ubuntu)
+        if: runner.os == 'Linux'
         run: npx --yes playwright install --with-deps chromium
 
-      - name: Run 7-package cross-package canary E2E
+      - name: Install Playwright Chromium (Windows)
+        if: runner.os == 'Windows'
+        run: npx --yes playwright install chromium
+
+      - name: Run 7-package cross-package canary E2E (npm)
         run: node scripts/canary-e2e.mjs
+
+      - name: Run 7-package strict isolated consumer check (pnpm)
+        run: node scripts/canary-pnpm-strict.mjs
