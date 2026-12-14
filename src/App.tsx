@@ -13,6 +13,7 @@ import {
 import { PipelineDiagram } from './components/PipelineDiagram';
 import { StackBuilder } from './components/StackBuilder';
 import { CompatibilityMatrix } from './components/CompatibilityMatrix';
+import { ContractValidator } from './components/ContractValidator';
 import { DisplaySettingsSheet } from './components/DisplaySettingsSheet';
 
 const LOCALE_STORAGE_KEY = 'ihyeon-qa-hub:locale';
@@ -111,6 +112,9 @@ export function App() {
             </a>
             <a href="#contracts" className="site-nav__link">
               {copy.nav.contracts}
+            </a>
+            <a href="#validator" className="site-nav__link">
+              {copy.nav.validator}
             </a>
             <a href="#walkthrough" className="site-nav__link">
               {copy.nav.walkthrough}
@@ -279,6 +283,16 @@ export function App() {
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section id="validator" className="section">
+          <div className="section__inner">
+            <div className="section-head">
+              <h2>{copy.validator.heading}</h2>
+              <p>{copy.validator.intro}</p>
+            </div>
+            <ContractValidator locale={locale} />
           </div>
         </section>
 

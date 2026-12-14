@@ -6,12 +6,12 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 
 ## Covered npm packages
 
-- `@ihyeon/browser-error-log-protocol` (`0.2.42`)
-- `@ihyeon/browser-error-log` (`0.2.42`)
-- `@ihyeon/browser-error-log-react` (`0.2.42`)
-- `@ihyeon/error-to-test` (`0.5.20`)
-- `@ihyeon/flow-qa` (`0.15.4`)
-- `@ihyeon/demo-video` (`0.4.2`)
+- `@ihyeon/browser-error-log-protocol` (`0.2.43`)
+- `@ihyeon/browser-error-log` (`0.2.43`)
+- `@ihyeon/browser-error-log-react` (`0.2.43`)
+- `@ihyeon/error-to-test` (`0.5.21`)
+- `@ihyeon/flow-qa` (`0.15.5`)
+- `@ihyeon/demo-video` (`0.5.0`)
 - `@ihyeon/return-review-console` (`0.4.6`)
 
 ## Weekly 7-package canary E2E
