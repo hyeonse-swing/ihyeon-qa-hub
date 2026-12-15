@@ -7,11 +7,11 @@ test('all seven @ihyeon packages are registered with unique IDs and current vers
   assert.equal(PACKAGES.length, 7);
   const byId = new Map(PACKAGES.map((pkg) => [pkg.id, pkg]));
   assert.equal(byId.size, 7);
-  assert.equal(byId.get('protocol')?.version, '0.2.43');
-  assert.equal(byId.get('sdk')?.version, '0.2.43');
-  assert.equal(byId.get('react')?.version, '0.2.43');
-  assert.equal(byId.get('error-to-test')?.version, '0.5.21');
-  assert.equal(byId.get('flow-qa')?.version, '0.15.5');
+  assert.equal(byId.get('protocol')?.version, '0.2.45');
+  assert.equal(byId.get('sdk')?.version, '0.2.45');
+  assert.equal(byId.get('react')?.version, '0.2.45');
+  assert.equal(byId.get('error-to-test')?.version, '0.5.23');
+  assert.equal(byId.get('flow-qa')?.version, '0.16.0');
   assert.equal(byId.get('demo-video')?.version, '0.5.0');
   assert.equal(byId.get('return-review-console')?.version, '0.4.6');
   assert.deepEqual(byId.get('demo-video')?.directDeps, ['playwright']);
