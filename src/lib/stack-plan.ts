@@ -12,6 +12,8 @@ export interface StackOptions {
   useDemoVideo: boolean;
   useReturnConsole: boolean;
   useQaMcp?: boolean;
+  usePerfMedian?: boolean;
+  useWebviewBridgeMock?: boolean;
   pm: PackageManager;
   locale: Locale;
 }
@@ -38,6 +40,8 @@ export function buildStackPlan(options: StackOptions): StackPlan {
     useDemoVideo,
     useReturnConsole,
     useQaMcp = false,
+    usePerfMedian = false,
+    useWebviewBridgeMock = false,
     pm,
     locale,
   } = options;
@@ -73,6 +77,12 @@ export function buildStackPlan(options: StackOptions): StackPlan {
   if (useQaMcp) {
     devPkgs.push('@ihyeon/qa-mcp');
   }
+  if (usePerfMedian) {
+    devPkgs.push('@ihyeon/perf-median');
+  }
+  if (useWebviewBridgeMock) {
+    devPkgs.push('@ihyeon/webview-bridge-mock');
+  }
 
   const nodeBaseline =
     useDemoVideo && useFlowQa
@@ -81,8 +91,10 @@ export function buildStackPlan(options: StackOptions): StackPlan {
         ? 'Node 24.22.3 LTS (or ^22.13.0 / >=26.13.1)'
         : useFlowQa
           ? 'Node 24.22.3 LTS (or ^22.22.3 / ^24.8.0 / >=26.0.0)'
-          : useErrorToTest || useQaMcp
-            ? 'Node 24.22.3 LTS (or ^22.13.0 / ^24.0.0 / >=26.0.0)'
+          : useErrorToTest || useQaMcp || usePerfMedian || useWebviewBridgeMock
+            ? usePerfMedian
+              ? 'Node 24.22.3 LTS (or ^22.19.0 / ^24.0.0 / >=26.0.0)'
+              : 'Node 24.22.3 LTS (or ^22.13.0 / ^24.0.0 / >=26.0.0)'
             : useReturnConsole
               ? 'Node >=22.13.0 (24.22.3 LTS recommended)'
               : framework !== 'none' && collector === 'selfHosted'
@@ -235,6 +247,22 @@ ${runPrefix} return-review-console`,
       `# Expose @ihyeon QA tools to Claude, Codex or Antigravity over local stdio MCP
 ${runPrefix} qa-mcp doctor --workspace .
 ${runPrefix} qa-mcp init-config --client codex --workspace .`,
+    );
+  }
+
+  if (usePerfMedian) {
+    wiringParts.push(
+      `# Measure 5-run Lighthouse medians and check transfer/vital budgets
+${runPrefix} perf-median measure --serve ./out --runs 5 --preset mobile --out ./perf-current.json
+${runPrefix} perf-median compare ./perf-baseline.json ./perf-current.json --budget ./perf-budget.json --format html --out ./perf-diff.html`,
+    );
+  }
+
+  if (useWebviewBridgeMock) {
+    wiringParts.push(
+      `// Mock iOS WKWebView, Android Interface & RN WebView with 0 runtime deps
+import { installPlaywrightBridge } from '@ihyeon/webview-bridge-mock/playwright';
+const bridge = await installPlaywrightBridge(page, { scenario: 'payment-success', safeArea: 'iphone-notch' });`,
     );
   }
 

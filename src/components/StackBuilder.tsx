@@ -24,6 +24,8 @@ export function StackBuilder({ locale }: StackBuilderProps) {
   const [useDemoVideo, setUseDemoVideo] = useState(true);
   const [useReturnConsole, setUseReturnConsole] = useState(false);
   const [useQaMcp, setUseQaMcp] = useState(true);
+  const [usePerfMedian, setUsePerfMedian] = useState(false);
+  const [useWebviewBridgeMock, setUseWebviewBridgeMock] = useState(false);
   const [pm, setPm] = useState<PackageManager>('npm');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -37,10 +39,12 @@ export function StackBuilder({ locale }: StackBuilderProps) {
         useDemoVideo,
         useReturnConsole,
         useQaMcp,
+        usePerfMedian,
+        useWebviewBridgeMock,
         pm,
         locale,
       }),
-    [framework, collector, useErrorToTest, useFlowQa, useDemoVideo, useReturnConsole, useQaMcp, pm, locale],
+    [framework, collector, useErrorToTest, useFlowQa, useDemoVideo, useReturnConsole, useQaMcp, usePerfMedian, useWebviewBridgeMock, pm, locale],
   );
 
   const handleCopy = async (id: string, text: string) => {
@@ -112,6 +116,16 @@ export function StackBuilder({ locale }: StackBuilderProps) {
               label={copy.qaOptions.qaMcp}
               checked={useQaMcp}
               onCheckedChange={setUseQaMcp}
+            />
+            <Switch
+              label={copy.qaOptions.perfMedian}
+              checked={usePerfMedian}
+              onCheckedChange={setUsePerfMedian}
+            />
+            <Switch
+              label={copy.qaOptions.webviewBridgeMock}
+              checked={useWebviewBridgeMock}
+              onCheckedChange={setUseWebviewBridgeMock}
             />
           </div>
         </div>

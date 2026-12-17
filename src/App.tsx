@@ -348,6 +348,9 @@ export function App() {
                 {pkg.shortName}
               </a>
             ))}
+            <a href="https://github.com/hyeonse-swing/qa-devtools-extension/releases/latest" target="_blank" rel="noreferrer">
+              {locale === 'ko' ? 'Chrome MV3 확장' : 'Chrome MV3 Extension'}
+            </a>
             <a href="https://return-desk.hyeonse.dev/" target="_blank" rel="noreferrer">
               {copy.footer.returnDeskDemo}
             </a>
