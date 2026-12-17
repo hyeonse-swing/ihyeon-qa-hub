@@ -29,7 +29,8 @@ const NODES: NodeBox[] = [
   { id: 'error-to-test', stage: 'triage', x: 228, y: 78, w: 166, h: 60, title: 'error-to-test', sub: `${versionOf('error-to-test')} · SHA-256` },
   { id: 'flow-qa', stage: 'verify', x: 426, y: 78, w: 178, h: 60, title: 'flow-qa', sub: `${versionOf('flow-qa')} · journey` },
   { id: 'demo-video', stage: 'replay', x: 426, y: 168, w: 178, h: 54, title: 'demo-video', sub: `${versionOf('demo-video')} · MP4 replay` },
-  { id: 'return-review-console', stage: 'reference', x: 12, y: 246, w: 592, h: 48, title: `return-review-console · ${versionOf('return-review-console')}`, sub: 'qa:pr CI harness (exit 2 -> exit 0)' },
+  { id: 'return-review-console', stage: 'reference', x: 12, y: 246, w: 288, h: 48, title: `return-review-console · ${versionOf('return-review-console')}`, sub: 'qa:pr CI harness (exit 2 -> 0)' },
+  { id: 'qa-mcp', stage: 'agent', x: 316, y: 246, w: 288, h: 48, title: `qa-mcp · ${versionOf('qa-mcp')}`, sub: 'stdio MCP · 6 sandboxed tools' },
 ];
 
 export function PipelineDiagram({
@@ -45,6 +46,7 @@ export function PipelineDiagram({
   const verifyToReplay = activeStage === 'verify' || activeStage === 'replay';
   const verifyBacklink = activeStage === 'verify' || activeStage === 'reference';
   const refHighlight = activeStage === 'reference';
+  const agentHighlight = activeStage === 'agent';
 
   return (
     <div className="diagram-frame">
@@ -54,8 +56,8 @@ export function PipelineDiagram({
         role="group"
         aria-label={
           locale === 'ko'
-            ? '일곱 개 @ihyeon npm 패키지의 호환 데이터 흐름'
-            : 'Seven @ihyeon npm packages compatibility data flow'
+            ? '여덟 개 @ihyeon npm 패키지의 호환 데이터 흐름'
+            : 'Eight @ihyeon npm packages compatibility data flow'
         }
       >
         <defs>
@@ -167,8 +169,8 @@ export function PipelineDiagram({
           y1="138"
           x2="311"
           y2="246"
-          stroke={refHighlight ? 'var(--accent-text)' : 'var(--line)'}
-          strokeWidth={refHighlight ? 2 : 1.4}
+          stroke={refHighlight || agentHighlight ? 'var(--accent-text)' : 'var(--line)'}
+          strokeWidth={refHighlight || agentHighlight ? 2 : 1.4}
           strokeDasharray="3 3"
         />
         <line
@@ -176,8 +178,8 @@ export function PipelineDiagram({
           y1="222"
           x2="515"
           y2="246"
-          stroke={refHighlight ? 'var(--accent-text)' : 'var(--line)'}
-          strokeWidth={refHighlight ? 2 : 1.4}
+          stroke={agentHighlight ? 'var(--accent-text)' : 'var(--line)'}
+          strokeWidth={agentHighlight ? 2 : 1.4}
           strokeDasharray="3 3"
         />
 

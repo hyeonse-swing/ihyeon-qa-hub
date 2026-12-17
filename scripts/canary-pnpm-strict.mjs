@@ -19,6 +19,7 @@ const DIRECT_PACKAGES = [
   '@ihyeon/flow-qa@latest',
   '@ihyeon/demo-video@latest',
   '@ihyeon/return-review-console@latest',
+  '@ihyeon/qa-mcp@latest',
   'react@19',
   'react-dom@19',
 ];
@@ -30,6 +31,7 @@ const EXPECTED_TOP_LEVEL = [
   '@ihyeon/demo-video',
   '@ihyeon/error-to-test',
   '@ihyeon/flow-qa',
+  '@ihyeon/qa-mcp',
   '@ihyeon/return-review-console',
   'react',
   'react-dom',
@@ -133,7 +135,7 @@ async function main() {
       'utf8',
     );
 
-    log(`Installing all 7 @ihyeon packages with pnpm (strict isolated, no hoisting)`);
+    log(`Installing all 8 @ihyeon packages with pnpm (strict isolated, no hoisting)`);
     await runPnpm(['add', ...DIRECT_PACKAGES], { cwd: consumerDir });
 
     const topLevel = await listTopLevelPackages(consumerDir);
@@ -148,7 +150,7 @@ async function main() {
       versions[pkgName] = await readInstalledVersion(consumerDir, pkgName);
     }
 
-    log('Verifying CJS require() for all 7 packages + ./lite');
+    log('Verifying CJS require() for all 8 packages + ./lite');
     await runCmd(
       process.execPath,
       [
@@ -163,6 +165,7 @@ async function main() {
         const flowQa = require('@ihyeon/flow-qa');
         const demoVideo = require('@ihyeon/demo-video');
         const returnConsole = require('@ihyeon/return-review-console');
+        const qaMcp = require('@ihyeon/qa-mcp');
 
         assert.equal(typeof protocol.validateEventBatch, 'function');
         assert.equal(typeof protocol.isEventType, 'function');
@@ -178,12 +181,14 @@ async function main() {
         assert.equal(typeof demoVideo.replayFlowQa, 'function');
         assert.equal(typeof demoVideo.readFlowQaReplay, 'function');
         assert.equal(typeof returnConsole.createReturnServer, 'function');
+        assert.equal(typeof qaMcp.createQaMcpServer, 'function');
+        assert.equal(typeof qaMcp.validateContractJson, 'function');
         `,
       ],
       { cwd: consumerDir },
     );
 
-    log('Verifying ESM import for all 7 packages + ./lite');
+    log('Verifying ESM import for all 8 packages + ./lite');
     await runCmd(
       process.execPath,
       [
@@ -199,6 +204,7 @@ async function main() {
         import { readSavedReport, validateSuite } from '@ihyeon/flow-qa';
         import { runDoctor, replayFlowQa, readFlowQaReplay } from '@ihyeon/demo-video';
         import { createReturnServer } from '@ihyeon/return-review-console';
+        import { createQaMcpServer, validateContractJson } from '@ihyeon/qa-mcp';
 
         assert.equal(typeof protocol.validateEventBatch, 'function');
         assert.equal(typeof protocol.isEventType, 'function');
@@ -214,6 +220,8 @@ async function main() {
         assert.equal(typeof replayFlowQa, 'function');
         assert.equal(typeof readFlowQaReplay, 'function');
         assert.equal(typeof createReturnServer, 'function');
+        assert.equal(typeof createQaMcpServer, 'function');
+        assert.equal(typeof validateContractJson, 'function');
         `,
       ],
       { cwd: consumerDir },
@@ -224,6 +232,7 @@ async function main() {
       { bin: 'flow-qa', pattern: /flow-qa|usage/i },
       { bin: 'demo-video', pattern: /demo-video|usage/i },
       { bin: 'return-review-console', pattern: /return-review-console|usage|사용법/i },
+      { bin: 'qa-mcp', pattern: /qa-mcp|usage/i },
     ];
     const cliResults = {};
     for (const { bin, pattern } of cliChecks) {
@@ -248,8 +257,8 @@ async function main() {
       checks: {
         strictIsolatedNoHoisting: true,
         topLevelPackageCount: topLevel.length,
-        cjsRequireAll7: true,
-        esmImportAll7: true,
+        cjsRequireAll8: true,
+        esmImportAll8: true,
         cliHelp: cliResults,
       },
     };

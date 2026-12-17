@@ -11,6 +11,7 @@ export interface StackOptions {
   useFlowQa: boolean;
   useDemoVideo: boolean;
   useReturnConsole: boolean;
+  useQaMcp?: boolean;
   pm: PackageManager;
   locale: Locale;
 }
@@ -36,6 +37,7 @@ export function buildStackPlan(options: StackOptions): StackPlan {
     useFlowQa,
     useDemoVideo,
     useReturnConsole,
+    useQaMcp = false,
     pm,
     locale,
   } = options;
@@ -68,6 +70,9 @@ export function buildStackPlan(options: StackOptions): StackPlan {
   if (useReturnConsole) {
     devPkgs.push('@ihyeon/return-review-console');
   }
+  if (useQaMcp) {
+    devPkgs.push('@ihyeon/qa-mcp');
+  }
 
   const nodeBaseline =
     useDemoVideo && useFlowQa
@@ -76,7 +81,7 @@ export function buildStackPlan(options: StackOptions): StackPlan {
         ? 'Node 24.22.3 LTS (or ^22.13.0 / >=26.13.1)'
         : useFlowQa
           ? 'Node 24.22.3 LTS (or ^22.22.3 / ^24.8.0 / >=26.0.0)'
-          : useErrorToTest
+          : useErrorToTest || useQaMcp
             ? 'Node 24.22.3 LTS (or ^22.13.0 / ^24.0.0 / >=26.0.0)'
             : useReturnConsole
               ? 'Node >=22.13.0 (24.22.3 LTS recommended)'
@@ -222,6 +227,14 @@ ${runPrefix} demo-video install-skills
     wiringParts.push(
       `# Run Return Desk standalone locally with SQLite persistence & backup
 ${runPrefix} return-review-console`,
+    );
+  }
+
+  if (useQaMcp) {
+    wiringParts.push(
+      `# Expose @ihyeon QA tools to Claude, Codex or Antigravity over local stdio MCP
+${runPrefix} qa-mcp doctor --workspace .
+${runPrefix} qa-mcp init-config --client codex --workspace .`,
     );
   }
 

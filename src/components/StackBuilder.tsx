@@ -23,6 +23,7 @@ export function StackBuilder({ locale }: StackBuilderProps) {
   const [useFlowQa, setUseFlowQa] = useState(true);
   const [useDemoVideo, setUseDemoVideo] = useState(true);
   const [useReturnConsole, setUseReturnConsole] = useState(false);
+  const [useQaMcp, setUseQaMcp] = useState(true);
   const [pm, setPm] = useState<PackageManager>('npm');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -35,10 +36,11 @@ export function StackBuilder({ locale }: StackBuilderProps) {
         useFlowQa,
         useDemoVideo,
         useReturnConsole,
+        useQaMcp,
         pm,
         locale,
       }),
-    [framework, collector, useErrorToTest, useFlowQa, useDemoVideo, useReturnConsole, pm, locale],
+    [framework, collector, useErrorToTest, useFlowQa, useDemoVideo, useReturnConsole, useQaMcp, pm, locale],
   );
 
   const handleCopy = async (id: string, text: string) => {
@@ -105,6 +107,11 @@ export function StackBuilder({ locale }: StackBuilderProps) {
               label={copy.qaOptions.returnConsole}
               checked={useReturnConsole}
               onCheckedChange={setUseReturnConsole}
+            />
+            <Switch
+              label={copy.qaOptions.qaMcp}
+              checked={useQaMcp}
+              onCheckedChange={setUseQaMcp}
             />
           </div>
         </div>
