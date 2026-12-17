@@ -6,6 +6,8 @@ export type PackageId =
   | 'react'
   | 'error-to-test'
   | 'flow-qa'
+  | 'perf-median'
+  | 'webview-bridge-mock'
   | 'demo-video'
   | 'return-review-console'
   | 'qa-mcp';
@@ -348,6 +350,74 @@ export const PACKAGES: PackageInfo[] = [
     sampleCommand: 'npx -y @ihyeon/qa-mcp doctor --workspace .',
     statusLabel: { ko: 'MCP 6종 도구', en: '6 MCP tools' },
   },
+  {
+    id: 'perf-median',
+    name: '@ihyeon/perf-median',
+    shortName: 'perf-median',
+    version: '0.1.0',
+    stage: 'verify',
+    runtime: { ko: '로컬 Lighthouse CLI · Node 22.19+/24/26', en: 'Local Lighthouse CLI · Node 22.19+/24/26' },
+    nodeRange: '^22.19.0 || ^24.0.0 || >=26.0.0',
+    moduleFormat: 'ESM + CJS + d.ts + CLI (+ ./core)',
+    directDeps: ['lighthouse', 'chrome-launcher'],
+    peerDeps: [],
+    cliBin: 'perf-median',
+    contract: {
+      ko: 'perf-median/report-1 · N회 중앙값·IQR · 리소스 전송량 분해 · 환경 지문 · 예산 게이트',
+      en: 'perf-median/report-1 · N-run median/IQR · transfer breakdown · env fingerprint · budget gate',
+    },
+    role: {
+      ko: '웹 성능 중앙값 회귀 게이트',
+      en: 'Web performance median gate',
+    },
+    summary: {
+      ko: '별도 서버 없이 로컬 정적 빌드(--serve)나 URL을 Lighthouse로 N회 반복 측정해 중앙값·IQR과 에셋별 초기 전송량을 비교하고, 예산 초과 시 종료 코드 1과 Markdown·단일 파일 HTML 리포트를 생성합니다.',
+      en: 'Runs Lighthouse N times against a local static build (--serve) or URL to compute median/IQR and per-asset transfer deltas, exiting 1 on budget breaches with Markdown or standalone HTML reports.',
+    },
+    compatibilityNotes: {
+      ko: '통계·예산·리포트 로직은 0-의존성 @ihyeon/perf-median/core 서브패스로 분리했습니다. 시스템 Chrome·CHROME_PATH·Playwright 캐시 Chromium을 자동 탐색하며 Ubuntu·macOS·Windows 실제 Lighthouse E2E, publint --strict, attw(8/8), pnpm@10 strict 격리를 통과했습니다.',
+      en: 'Separates zero-dep stats, budget and report renderers under @ihyeon/perf-median/core. Auto-discovers Chrome, CHROME_PATH or Playwright Chromium and passes live Lighthouse E2E on Ubuntu/macOS/Windows, publint --strict, attw (8/8) and strict pnpm@10.',
+    },
+    skillPath: null,
+    npmUrl: 'https://www.npmjs.com/package/@ihyeon/perf-median',
+    repoUrl: 'https://github.com/hyeonse-swing/perf-median',
+    sampleCommand: 'npx -y @ihyeon/perf-median measure --serve ./out --runs 5 --out ./perf-current.json',
+    statusLabel: { ko: '중앙값 성능 게이트', en: 'Median perf gate' },
+  },
+  {
+    id: 'webview-bridge-mock',
+    name: '@ihyeon/webview-bridge-mock',
+    shortName: 'webview-bridge-mock',
+    version: '0.1.0',
+    stage: 'verify',
+    runtime: { ko: '브라우저 · Playwright · Node (0 deps)', en: 'Browser · Playwright · Node (0 deps)' },
+    nodeRange: '^22.13.0 || ^24.0.0 || >=26.0.0',
+    moduleFormat: 'ESM + CJS + d.ts (+ ./playwright, ./inspector)',
+    directDeps: [],
+    peerDeps: [],
+    cliBin: null,
+    contract: {
+      ko: 'iOS WKWebView · Android Interface · RN WebView · Safe Area · timeline-1 JSON',
+      en: 'iOS WKWebView · Android Interface · RN WebView · Safe Area · timeline-1 JSON',
+    },
+    role: {
+      ko: '웹뷰 브리지 모킹 & 인스펙터',
+      en: 'WebView bridge mock & inspector',
+    },
+    summary: {
+      ko: '네이티브 앱 빌드나 시뮬레이터 없이 데스크톱 브라우저와 Playwright에서 결제 성공/취소, 본인인증 타임아웃, Safe Area 인셋 같은 웹뷰 브리지 시나리오를 0 런타임 의존성으로 재현·기록합니다.',
+      en: 'Mocks iOS WKWebView, Android JavascriptInterface and RN WebView bridges with zero runtime dependencies so payment, auth timeout and Safe Area edge cases run in desktop browsers and Playwright CI.',
+    },
+    compatibilityNotes: {
+      ko: '코어 ~4.1KB gzip, 런타임 의존성 0개. destroy() 시 원본 전역과 CSS 변수를 복원하며 플로팅 인스펙터는 axe-core WCAG 2.0 A/AA 위반 0건, 3개 서브패스 attw(12/12)·publint --strict·pnpm@10 strict·Ubuntu/macOS/Windows Playwright E2E를 통과했습니다.',
+      en: '~4.1KB gzip core with zero runtime dependencies. Restores original globals and CSS variables on destroy(), passes axe-core WCAG 2.0 A/AA (0 violations) on the floating inspector, attw (12/12), publint --strict, strict pnpm@10 and cross-OS Playwright E2E.',
+    },
+    skillPath: null,
+    npmUrl: 'https://www.npmjs.com/package/@ihyeon/webview-bridge-mock',
+    repoUrl: 'https://github.com/hyeonse-swing/webview-bridge-mock',
+    sampleCommand: 'npm install -D @ihyeon/webview-bridge-mock',
+    statusLabel: { ko: '0 deps · 3 서브패스', en: '0 deps · 3 subpaths' },
+  },
 ];
 
 export const PIPELINE_STAGES: PipelineStage[] = [
@@ -424,7 +494,7 @@ export const PIPELINE_STAGES: PipelineStage[] = [
       ko: '브라우저·모바일과 크로스 환경 여정을 실행하고 분기 단계를 비교합니다',
       en: 'Run web, mobile and cross-environment journeys and compare exact step diffs',
     },
-    packages: ['flow-qa'],
+    packages: ['flow-qa', 'perf-median', 'webview-bridge-mock'],
     description: {
       ko: 'Flow QA는 검토된 스위트 해시와 명시적 assertion을 검사한 뒤 웹·모바일 대상이나 여러 환경을 오가는 journey(--record)를 실행합니다. 두 보고서에서 첫 분기 단계를 비교하고, Demo Video에 넘길 suite.json과 qa-report.json을 남깁니다.',
       en: 'Flow QA checks suite hashes and assertions before running web, mobile or cross-environment journeys (--record). It compares step-level diffs and saves suite.json and qa-report.json for optional MP4 replay.',
@@ -619,6 +689,23 @@ export const CONTRACT_RULES: ContractRule[] = [
     },
     snippet: 'npx -y @ihyeon/qa-mcp doctor --workspace . --json',
   },
+  {
+    id: 'perf-and-webview',
+    title: {
+      ko: '성능 중앙값 지문 · 웹뷰 타임라인 · MV3 레코더',
+      en: 'Performance median fingerprint, WebView timeline & MV3 recorder',
+    },
+    packages: 'perf-median 0.1.0 · webview-bridge-mock 0.1.0 · flow-qa 0.16.0',
+    summary: {
+      ko: 'perf-median은 N회 반복 측정의 중앙값·IQR과 SHA-256 환경 지문을 perf-median/report-1에 남기고, webview-bridge-mock은 3종 네이티브 브리지 호출을 timeline-1으로 기록합니다. Chrome MV3 확장(qa-devtools-extension)은 브라우저 클릭과 오류를 바로 flow-qa/suite-1과 browser-error-log/v1 JSON으로 내보냅니다.',
+      en: 'perf-median saves N-run medians, IQR and SHA-256 environment fingerprints in perf-median/report-1, webview-bridge-mock logs three native bridge adapters in timeline-1, and the Chrome MV3 extension exports browser actions and errors directly as flow-qa/suite-1 and browser-error-log/v1 JSON.',
+    },
+    guarantee: {
+      ko: '성능 비교 시 환경 불일치를 경고하고, 웹뷰 모킹은 destroy()로 전역을 복원하며, MV3 확장은 <all_urls> 없이 활성 탭에만 로컬 주입됩니다.',
+      en: 'Warns on environment mismatches in perf diffs, restores globals cleanly on WebView mock destroy(), and injects the MV3 extension on demand without <all_urls>.',
+    },
+    snippet: 'npx -y @ihyeon/perf-median compare base.json cur.json --budget budget.json --format html',
+  },
 ];
 
 export const LOOP_STEPS: LoopStep[] = [
@@ -711,9 +798,9 @@ export const UI_COPY = {
       walkthrough: '통합 검증',
     },
     hero: {
-      title: '브라우저 오류에서 회귀 검증과 MP4·MCP 자동화까지',
+      title: '브라우저 오류에서 회귀·성능·웹뷰·MCP 자동화까지',
       subtitle:
-        '여덟 개의 @ihyeon npm 패키지는 각각 독립적으로 사용할 수 있으며, 원할 때 같은 이벤트 계약·해시 검증·2파일 리플레이·MCP stdio로 수집부터 AI 에이전트 검증까지 이어집니다.',
+        '열 개의 @ihyeon npm 패키지와 Chrome MV3 DevTools 확장은 각각 독립적으로 동작하며, 원할 때 공유 JSON 계약으로 오류 수집·회귀 검증·성능 게이트·웹뷰 모킹·영상 리플레이·AI MCP까지 이어집니다.',
       cta: '호환 구성 만들기',
     },
     stage: {
@@ -728,7 +815,7 @@ export const UI_COPY = {
     builder: {
       heading: '단독 사용 또는 필요한 단계만 조합하기',
       intro:
-        '여덟 개 패키지 모두 단독으로 동작합니다. 필요한 도구만 켜고 끄면 독립 실행이나 선택적 연계에 맞는 버전, Node.js 기준, 시스템 요구 사항과 설치 명령을 계산합니다.',
+        '열 개 패키지 모두 단독으로 동작합니다. 필요한 도구만 켜고 끄면 독립 실행이나 선택적 연계에 맞는 버전, Node.js 기준, 시스템 요구 사항과 설치 명령을 계산합니다.',
       frameworkLabel: '오류 수집 SDK 환경',
       frameworkOptions: {
         none: '사용 안 함 (QA · 녹화 도구만 단독 사용)',
@@ -747,6 +834,8 @@ export const UI_COPY = {
         demoVideo: 'Demo Video · 자막 MP4 녹화 및 QA 리플레이 (PR·URL 단독 가능)',
         returnConsole: 'Return Desk · 통합 CI 참조 콘솔 (단독 가능)',
         qaMcp: 'QA MCP · AI 에이전트용 stdio MCP 서버 (Claude·Codex·Antigravity)',
+        perfMedian: 'Perf Median · N회 Lighthouse 중앙값·전송량 회귀 게이트 (단독 가능)',
+        webviewBridgeMock: 'WebView Bridge Mock · 0 deps iOS/Android/RN 브리지 모킹 & 인스펙터',
       },
       pmLabel: '패키지 매니저',
       compatSummary: '호환성 점검 결과',
@@ -760,15 +849,15 @@ export const UI_COPY = {
       emptySelection: '최소 한 개 이상의 패키지를 선택해 주세요.',
     },
     matrix: {
-      heading: '여덟 개 npm 패키지 호환성 매트릭스',
+      heading: '열 개 npm 패키지 호환성 매트릭스',
       intro:
         '각 패키지의 최신 공개 버전, 런타임 요구 사항과 공유 계약을 한 표에서 확인합니다. 행을 선택하면 의존 관계와 CLI, 내장 스킬 경로가 열립니다.',
       filterLabel: '단계 필터',
       filters: {
-        all: '전체 8종',
+        all: '전체 10종',
         capture: '수집 (3)',
         triage: '후보 생성 (1)',
-        verify: '실행 · 여정 (1)',
+        verify: '실행 · 성능 · 웹뷰 (3)',
         replay: 'MP4 리플레이 (1)',
         reference: '통합 검증 (1)',
         agent: 'AI MCP (1)',
@@ -794,9 +883,9 @@ export const UI_COPY = {
       },
     },
     contracts: {
-      heading: '패키지 버전이 달라도 이어지는 다섯 가지 호환 계약',
+      heading: '패키지 버전이 달라도 이어지는 여섯 가지 호환 계약',
       intro:
-        '여덟 개 패키지가 독립적으로 업데이트되어도 전체 QA·영상·MCP 루프가 깨지지 않도록 이벤트 스키마, 바이트 해시, 실행 비교, 2파일 리플레이와 워크스페이스 샌드박스 MCP 인터페이스를 고정했습니다.',
+        '열 개 패키지와 Chrome MV3 확장이 독립적으로 업데이트되어도 전체 QA·성능·웹뷰·영상·MCP 루프가 깨지지 않도록 JSON 계약과 해시·지문 검증을 고정했습니다.',
     },
     validator: {
       heading: '로컬 JSON 계약 검증기',
@@ -876,9 +965,9 @@ export const UI_COPY = {
       walkthrough: 'CI loop',
     },
     hero: {
-      title: 'One compatible loop from browser error to MP4 proof & MCP',
+      title: 'One compatible loop from browser error to QA, perf, WebView & MCP',
       subtitle:
-        'Each of the eight @ihyeon npm packages works independently on its own, and pairs cleanly through shared event schemas, SHA-256 review gates, two-file MP4 replay and stdio MCP.',
+        'Each of the ten @ihyeon npm packages and the Chrome MV3 DevTools extension works independently on its own, and connects through shared JSON contracts for capture, triage, regression, performance, WebView mocking, MP4 replay and stdio MCP.',
       cta: 'Build compatible stack',
     },
     stage: {
@@ -893,7 +982,7 @@ export const UI_COPY = {
     builder: {
       heading: 'Use any package standalone, or combine only what you need',
       intro:
-        'All eight packages run independently with no lock-in. Toggle individual tools to calculate compatible versions, Node.js baselines, system binaries, install commands and standalone or linked setup.',
+        'All ten packages run independently with no lock-in. Toggle individual tools to calculate compatible versions, Node.js baselines, system binaries, install commands and standalone or linked setup.',
       frameworkLabel: 'Browser error SDK setup',
       frameworkOptions: {
         none: 'None (use QA or recording tools standalone)',
@@ -912,6 +1001,8 @@ export const UI_COPY = {
         demoVideo: 'Demo Video · Captioned MP4 recorder & QA replay (works on PRs/URLs alone)',
         returnConsole: 'Return Desk · End-to-end CI reference (works standalone)',
         qaMcp: 'QA MCP · Local stdio MCP server for Claude, Codex & Antigravity (0 required peers)',
+        perfMedian: 'Perf Median · N-run Lighthouse median & asset transfer regression gate',
+        webviewBridgeMock: 'WebView Bridge Mock · 0-dep iOS/Android/RN bridge mock & Dev Inspector',
       },
       pmLabel: 'Package manager',
       compatSummary: 'Compatibility check',
@@ -925,15 +1016,15 @@ export const UI_COPY = {
       emptySelection: 'Select at least one package to generate a setup.',
     },
     matrix: {
-      heading: 'Eight-package compatibility matrix',
+      heading: 'Ten-package compatibility matrix',
       intro:
         'Inspect current npm versions, runtime baselines and shared contracts in one table. Select any row to inspect dependencies, CLI binaries and bundled skill paths.',
       filterLabel: 'Stage filter',
       filters: {
-        all: 'All 8 packages',
+        all: 'All 10 packages',
         capture: 'Capture (3)',
         triage: 'Triage (1)',
-        verify: 'Verify (1)',
+        verify: 'Verify · Perf · WebView (3)',
         replay: 'MP4 replay (1)',
         reference: 'Reference (1)',
         agent: 'AI MCP (1)',
@@ -959,9 +1050,9 @@ export const UI_COPY = {
       },
     },
     contracts: {
-      heading: 'Five contracts that keep independent releases compatible',
+      heading: 'Six contracts that keep independent releases compatible',
       intro:
-        'All eight packages release on their own cadence while staying interoperable through a versioned event protocol, byte-hash gates, step/journey diffs, two-file MP4 replay and a workspace-sandboxed MCP server.',
+        'All ten packages and the Chrome MV3 extension release on their own cadence while staying interoperable through versioned event, review, step-diff, replay, MCP, performance median and WebView timeline contracts.',
     },
     validator: {
       heading: 'Local JSON Contract Validator',

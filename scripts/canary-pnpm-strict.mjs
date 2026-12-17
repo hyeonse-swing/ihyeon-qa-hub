@@ -20,6 +20,8 @@ const DIRECT_PACKAGES = [
   '@ihyeon/demo-video@latest',
   '@ihyeon/return-review-console@latest',
   '@ihyeon/qa-mcp@latest',
+  '@ihyeon/perf-median@latest',
+  '@ihyeon/webview-bridge-mock@latest',
   'react@19',
   'react-dom@19',
 ];
@@ -31,8 +33,10 @@ const EXPECTED_TOP_LEVEL = [
   '@ihyeon/demo-video',
   '@ihyeon/error-to-test',
   '@ihyeon/flow-qa',
+  '@ihyeon/perf-median',
   '@ihyeon/qa-mcp',
   '@ihyeon/return-review-console',
+  '@ihyeon/webview-bridge-mock',
   'react',
   'react-dom',
 ].sort();
@@ -135,7 +139,7 @@ async function main() {
       'utf8',
     );
 
-    log(`Installing all 8 @ihyeon packages with pnpm (strict isolated, no hoisting)`);
+    log(`Installing all 10 @ihyeon packages with pnpm (strict isolated, no hoisting)`);
     await runPnpm(['add', ...DIRECT_PACKAGES], { cwd: consumerDir });
 
     const topLevel = await listTopLevelPackages(consumerDir);
@@ -150,7 +154,7 @@ async function main() {
       versions[pkgName] = await readInstalledVersion(consumerDir, pkgName);
     }
 
-    log('Verifying CJS require() for all 8 packages + ./lite');
+    log('Verifying CJS require() for all 10 packages + subpaths');
     await runCmd(
       process.execPath,
       [
@@ -166,6 +170,11 @@ async function main() {
         const demoVideo = require('@ihyeon/demo-video');
         const returnConsole = require('@ihyeon/return-review-console');
         const qaMcp = require('@ihyeon/qa-mcp');
+        const perfMedian = require('@ihyeon/perf-median');
+        const perfCore = require('@ihyeon/perf-median/core');
+        const wbm = require('@ihyeon/webview-bridge-mock');
+        const wbmPw = require('@ihyeon/webview-bridge-mock/playwright');
+        const wbmInsp = require('@ihyeon/webview-bridge-mock/inspector');
 
         assert.equal(typeof protocol.validateEventBatch, 'function');
         assert.equal(typeof protocol.isEventType, 'function');
@@ -183,12 +192,17 @@ async function main() {
         assert.equal(typeof returnConsole.createReturnServer, 'function');
         assert.equal(typeof qaMcp.createQaMcpServer, 'function');
         assert.equal(typeof qaMcp.validateContractJson, 'function');
+        assert.equal(typeof perfMedian.measureUrl, 'function');
+        assert.equal(typeof perfCore.computeStats, 'function');
+        assert.equal(typeof wbm.createBridgeMock, 'function');
+        assert.equal(typeof wbmPw.installPlaywrightBridge, 'function');
+        assert.equal(typeof wbmInsp.mountBridgeInspector, 'function');
         `,
       ],
       { cwd: consumerDir },
     );
 
-    log('Verifying ESM import for all 8 packages + ./lite');
+    log('Verifying ESM import for all 10 packages + subpaths');
     await runCmd(
       process.execPath,
       [
@@ -205,6 +219,11 @@ async function main() {
         import { runDoctor, replayFlowQa, readFlowQaReplay } from '@ihyeon/demo-video';
         import { createReturnServer } from '@ihyeon/return-review-console';
         import { createQaMcpServer, validateContractJson } from '@ihyeon/qa-mcp';
+        import { measureUrl } from '@ihyeon/perf-median';
+        import { computeStats } from '@ihyeon/perf-median/core';
+        import { createBridgeMock } from '@ihyeon/webview-bridge-mock';
+        import { installPlaywrightBridge } from '@ihyeon/webview-bridge-mock/playwright';
+        import { mountBridgeInspector } from '@ihyeon/webview-bridge-mock/inspector';
 
         assert.equal(typeof protocol.validateEventBatch, 'function');
         assert.equal(typeof protocol.isEventType, 'function');
@@ -222,6 +241,11 @@ async function main() {
         assert.equal(typeof createReturnServer, 'function');
         assert.equal(typeof createQaMcpServer, 'function');
         assert.equal(typeof validateContractJson, 'function');
+        assert.equal(typeof measureUrl, 'function');
+        assert.equal(typeof computeStats, 'function');
+        assert.equal(typeof createBridgeMock, 'function');
+        assert.equal(typeof installPlaywrightBridge, 'function');
+        assert.equal(typeof mountBridgeInspector, 'function');
         `,
       ],
       { cwd: consumerDir },
@@ -233,6 +257,7 @@ async function main() {
       { bin: 'demo-video', pattern: /demo-video|usage/i },
       { bin: 'return-review-console', pattern: /return-review-console|usage|사용법/i },
       { bin: 'qa-mcp', pattern: /qa-mcp|usage/i },
+      { bin: 'perf-median', pattern: /perf-median|usage/i },
     ];
     const cliResults = {};
     for (const { bin, pattern } of cliChecks) {
@@ -257,8 +282,8 @@ async function main() {
       checks: {
         strictIsolatedNoHoisting: true,
         topLevelPackageCount: topLevel.length,
-        cjsRequireAll8: true,
-        esmImportAll8: true,
+        cjsRequireAll10: true,
+        esmImportAll10: true,
         cliHelp: cliResults,
       },
     };
