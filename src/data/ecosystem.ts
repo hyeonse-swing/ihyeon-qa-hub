@@ -7,9 +7,10 @@ export type PackageId =
   | 'error-to-test'
   | 'flow-qa'
   | 'demo-video'
-  | 'return-review-console';
+  | 'return-review-console'
+  | 'qa-mcp';
 
-export type StageId = 'capture' | 'triage' | 'verify' | 'replay' | 'reference';
+export type StageId = 'capture' | 'triage' | 'verify' | 'replay' | 'reference' | 'agent';
 
 export interface PackageInfo {
   id: PackageId;
@@ -308,6 +309,45 @@ export const PACKAGES: PackageInfo[] = [
     sampleCommand: 'npx @ihyeon/return-review-console',
     statusLabel: { ko: 'CI 통합 실증', en: 'CI Reference' },
   },
+  {
+    id: 'qa-mcp',
+    name: '@ihyeon/qa-mcp',
+    shortName: 'qa-mcp',
+    version: '0.1.0',
+    stage: 'agent',
+    runtime: { ko: '로컬 stdio MCP 서버 · Node 22/24/26', en: 'Local stdio MCP server · Node 22/24/26' },
+    nodeRange: '^22.13.0 || ^24.0.0 || >=26.0.0',
+    moduleFormat: 'ESM + CJS + d.ts + CLI',
+    directDeps: ['@modelcontextprotocol/sdk', 'zod'],
+    peerDeps: [
+      '@ihyeon/browser-error-log-protocol (optional)',
+      '@ihyeon/error-to-test (optional)',
+      '@ihyeon/flow-qa (optional)',
+      '@ihyeon/demo-video (optional)',
+    ],
+    cliBin: 'qa-mcp',
+    contract: {
+      ko: 'MCP 6종 도구 · qa://workspace/runs · 워크스페이스 realpath 샌드박스 · 선택 peer 지연 로드',
+      en: '6 MCP tools · qa://workspace/runs · workspace realpath sandbox · lazy optional peers',
+    },
+    role: {
+      ko: 'AI 에이전트용 MCP 서버',
+      en: 'AI agent MCP server',
+    },
+    summary: {
+      ko: 'Claude Code, Codex, Antigravity 같은 AI 코딩 에이전트가 @ihyeon QA 도구 6종(계약 검증·오류 분석/추적·Flow 실행/비교·영상 리플레이)을 워크스페이스 샌드박스 안에서 표준 MCP stdio로 호출할 수 있게 합니다.',
+      en: 'Exposes six @ihyeon QA tools (contract validation, error analysis/trace, Flow QA run/compare and video replay) over local stdio MCP with strict workspace sandboxing and lazy optional peer resolution.',
+    },
+    compatibilityNotes: {
+      ko: '런타임 의존성 2개(@modelcontextprotocol/sdk, zod)만 설치되며 내장 qa_validate_contract는 선택 peer 없이 즉시 동작합니다. 사람 검토 게이트를 보존하며 publint --strict, attw, pnpm@10 strict 격리 및 Ubuntu·macOS·Windows CI를 통과했습니다.',
+      en: 'Installs only two runtime deps (@modelcontextprotocol/sdk and zod); built-in qa_validate_contract works with zero optional peers. Preserves the human review gate and passes publint --strict, attw, strict isolated pnpm@10 and Ubuntu/macOS/Windows CI.',
+    },
+    skillPath: null,
+    npmUrl: 'https://www.npmjs.com/package/@ihyeon/qa-mcp',
+    repoUrl: 'https://github.com/hyeonse-swing/qa-mcp',
+    sampleCommand: 'npx -y @ihyeon/qa-mcp doctor --workspace .',
+    statusLabel: { ko: 'MCP 6종 도구', en: '6 MCP tools' },
+  },
 ];
 
 export const PIPELINE_STAGES: PipelineStage[] = [
@@ -462,6 +502,35 @@ Exit:    0 = pass MP4 · 2 = fail MP4 · 1 = error`,
       en: 'The end-to-end check passes only when the faulted gate exits 2 and the recovered gate exits 0.',
     },
   },
+  {
+    id: 'agent',
+    stepNumber: 6,
+    title: { ko: '6. AI 에이전트 MCP', en: '6. AI agent MCP' },
+    headline: {
+      ko: 'Claude·Codex·Antigravity가 워크스페이스 안에서 안전하게 QA 도구를 호출합니다',
+      en: 'Let Claude, Codex and Antigravity invoke QA tools safely inside a workspace sandbox',
+    },
+    packages: ['qa-mcp', 'error-to-test', 'flow-qa', 'demo-video'],
+    description: {
+      ko: '@ihyeon/qa-mcp는 셸 인자 조합이나 OS별 쿼팅 없이 6종 MCP 도구와 qa://workspace/runs 리소스를 stdio로 제공합니다. 선택 peer가 없으면 정확한 설치 명령을 반환하며, 모든 입출력 경로를 --workspace realpath 안으로 제한합니다.',
+      en: '@ihyeon/qa-mcp exposes six typed MCP tools and the qa://workspace/runs resource over stdio without brittle shell quoting. Missing optional peers return exact install commands, and every path stays locked inside --workspace.',
+    },
+    handoffKey: 'stdio MCP · 6 tools + qa://workspace/runs (realpath sandbox)',
+    inputLabel: { ko: 'MCP 클라이언트 요청 · --workspace 경계', en: 'MCP client tool call · --workspace root' },
+    outputLabel: { ko: '구조화 JSON 결과 · 검토/비교/리플레이 출력', en: 'Structured JSON tool output · Diff & replay results' },
+    command: 'npx -y @ihyeon/qa-mcp init-config --client codex --workspace .',
+    artifactTitle: 'qa-mcp · exposed tools & safety guards',
+    artifactCode: `Tools:    qa_validate_contract (0 peers)
+          qa_analyze_errors · qa_trace_error
+          qa_run_flow (dryRun/rerun) · qa_compare_runs
+          qa_record_replay (mp4 / webm)
+Resource: qa://workspace/runs (read-only)
+Guards:   realpath sandbox · safeChildEnv · review gate`,
+    gateNote: {
+      ko: '상위 경로 탈출(../)과 심볼릭 링크 우회를 차단하고, error-to-test의 사람 검토 게이트를 그대로 유지합니다.',
+      en: 'Blocks path traversal (../) and symlink escapes, and never bypasses the Error to Test human review gate.',
+    },
+  },
 ];
 
 export const CONTRACT_RULES: ContractRule[] = [
@@ -532,6 +601,23 @@ export const CONTRACT_RULES: ContractRule[] = [
       en: 'Requires no Flow QA install on the recording machine, and exits 2 while still producing an MP4 pinpointing the failing step.',
     },
     snippet: 'demo-video replay ./saved-run --case TC-001 --out ./demo.mp4 --dry-run',
+  },
+  {
+    id: 'mcp-sandbox',
+    title: {
+      ko: '워크스페이스 샌드박스 MCP 브리지',
+      en: 'Workspace-sandboxed MCP bridge',
+    },
+    packages: 'qa-mcp 0.1.0 · error-to-test 0.5.23 · flow-qa 0.16.0 · demo-video 0.5.0',
+    summary: {
+      ko: 'AI 코딩 에이전트가 6종 QA 도구와 저장 실행 목록을 표준 MCP stdio로 호출할 때 --workspace 바깥 경로와 심볼릭 링크 탈출을 차단하고, 선택 peer 패키지는 설치된 것만 지연 로드합니다.',
+      en: 'Exposes six QA tools and saved run discovery over stdio MCP while blocking paths and symlinks outside --workspace and loading optional @ihyeon peers lazily.',
+    },
+    guarantee: {
+      ko: '자식 프로세스 환경변수에서 토큰·시크릿을 제거하며, error-to-test 사람 검토 게이트를 우회하지 않습니다.',
+      en: 'Strips secret tokens from child process environments and preserves the Error to Test human review gate.',
+    },
+    snippet: 'npx -y @ihyeon/qa-mcp doctor --workspace . --json',
   },
 ];
 
@@ -625,9 +711,9 @@ export const UI_COPY = {
       walkthrough: '통합 검증',
     },
     hero: {
-      title: '브라우저 오류에서 회귀 검증과 MP4 리플레이까지',
+      title: '브라우저 오류에서 회귀 검증과 MP4·MCP 자동화까지',
       subtitle:
-        '일곱 개의 @ihyeon npm 패키지는 각각 독립적으로 사용할 수 있으며, 원할 때 같은 이벤트 계약·해시 검증·2파일 리플레이로 수집부터 자막 영상까지 이어집니다.',
+        '여덟 개의 @ihyeon npm 패키지는 각각 독립적으로 사용할 수 있으며, 원할 때 같은 이벤트 계약·해시 검증·2파일 리플레이·MCP stdio로 수집부터 AI 에이전트 검증까지 이어집니다.',
       cta: '호환 구성 만들기',
     },
     stage: {
@@ -642,7 +728,7 @@ export const UI_COPY = {
     builder: {
       heading: '단독 사용 또는 필요한 단계만 조합하기',
       intro:
-        '일곱 개 패키지 모두 단독으로 동작합니다. 필요한 도구만 켜고 끄면 독립 실행이나 선택적 연계에 맞는 버전, Node.js 기준, 시스템 요구 사항과 설치 명령을 계산합니다.',
+        '여덟 개 패키지 모두 단독으로 동작합니다. 필요한 도구만 켜고 끄면 독립 실행이나 선택적 연계에 맞는 버전, Node.js 기준, 시스템 요구 사항과 설치 명령을 계산합니다.',
       frameworkLabel: '오류 수집 SDK 환경',
       frameworkOptions: {
         none: '사용 안 함 (QA · 녹화 도구만 단독 사용)',
@@ -660,6 +746,7 @@ export const UI_COPY = {
         flowQa: 'Flow QA · 로컬 브라우저·모바일·여정 실행 (단독 가능)',
         demoVideo: 'Demo Video · 자막 MP4 녹화 및 QA 리플레이 (PR·URL 단독 가능)',
         returnConsole: 'Return Desk · 통합 CI 참조 콘솔 (단독 가능)',
+        qaMcp: 'QA MCP · AI 에이전트용 stdio MCP 서버 (Claude·Codex·Antigravity)',
       },
       pmLabel: '패키지 매니저',
       compatSummary: '호환성 점검 결과',
@@ -673,17 +760,18 @@ export const UI_COPY = {
       emptySelection: '최소 한 개 이상의 패키지를 선택해 주세요.',
     },
     matrix: {
-      heading: '일곱 개 npm 패키지 호환성 매트릭스',
+      heading: '여덟 개 npm 패키지 호환성 매트릭스',
       intro:
         '각 패키지의 최신 공개 버전, 런타임 요구 사항과 공유 계약을 한 표에서 확인합니다. 행을 선택하면 의존 관계와 CLI, 내장 스킬 경로가 열립니다.',
       filterLabel: '단계 필터',
       filters: {
-        all: '전체 7종',
+        all: '전체 8종',
         capture: '수집 (3)',
         triage: '후보 생성 (1)',
         verify: '실행 · 여정 (1)',
         replay: 'MP4 리플레이 (1)',
         reference: '통합 검증 (1)',
+        agent: 'AI MCP (1)',
       },
       columns: {
         pkg: '패키지',
@@ -706,9 +794,9 @@ export const UI_COPY = {
       },
     },
     contracts: {
-      heading: '패키지 버전이 달라도 이어지는 네 가지 호환 계약',
+      heading: '패키지 버전이 달라도 이어지는 다섯 가지 호환 계약',
       intro:
-        '일곱 개 패키지가 독립적으로 업데이트되어도 전체 QA·영상 루프가 깨지지 않도록 이벤트 스키마, 바이트 해시, 실행 비교와 2파일 리플레이 인터페이스를 고정했습니다.',
+        '여덟 개 패키지가 독립적으로 업데이트되어도 전체 QA·영상·MCP 루프가 깨지지 않도록 이벤트 스키마, 바이트 해시, 실행 비교, 2파일 리플레이와 워크스페이스 샌드박스 MCP 인터페이스를 고정했습니다.',
     },
     validator: {
       heading: '로컬 JSON 계약 검증기',
@@ -788,9 +876,9 @@ export const UI_COPY = {
       walkthrough: 'CI loop',
     },
     hero: {
-      title: 'One compatible loop from browser error to MP4 proof',
+      title: 'One compatible loop from browser error to MP4 proof & MCP',
       subtitle:
-        'Each of the seven @ihyeon npm packages works independently on its own, and pairs cleanly through shared event schemas, SHA-256 review gates and two-file MP4 replay.',
+        'Each of the eight @ihyeon npm packages works independently on its own, and pairs cleanly through shared event schemas, SHA-256 review gates, two-file MP4 replay and stdio MCP.',
       cta: 'Build compatible stack',
     },
     stage: {
@@ -805,7 +893,7 @@ export const UI_COPY = {
     builder: {
       heading: 'Use any package standalone, or combine only what you need',
       intro:
-        'All seven packages run independently with no lock-in. Toggle individual tools to calculate compatible versions, Node.js baselines, system binaries, install commands and standalone or linked setup.',
+        'All eight packages run independently with no lock-in. Toggle individual tools to calculate compatible versions, Node.js baselines, system binaries, install commands and standalone or linked setup.',
       frameworkLabel: 'Browser error SDK setup',
       frameworkOptions: {
         none: 'None (use QA or recording tools standalone)',
@@ -823,6 +911,7 @@ export const UI_COPY = {
         flowQa: 'Flow QA · Local web, mobile & journey runner (works standalone)',
         demoVideo: 'Demo Video · Captioned MP4 recorder & QA replay (works on PRs/URLs alone)',
         returnConsole: 'Return Desk · End-to-end CI reference (works standalone)',
+        qaMcp: 'QA MCP · Local stdio MCP server for Claude, Codex & Antigravity (0 required peers)',
       },
       pmLabel: 'Package manager',
       compatSummary: 'Compatibility check',
@@ -836,17 +925,18 @@ export const UI_COPY = {
       emptySelection: 'Select at least one package to generate a setup.',
     },
     matrix: {
-      heading: 'Seven-package compatibility matrix',
+      heading: 'Eight-package compatibility matrix',
       intro:
         'Inspect current npm versions, runtime baselines and shared contracts in one table. Select any row to inspect dependencies, CLI binaries and bundled skill paths.',
       filterLabel: 'Stage filter',
       filters: {
-        all: 'All 7 packages',
+        all: 'All 8 packages',
         capture: 'Capture (3)',
         triage: 'Triage (1)',
         verify: 'Verify (1)',
         replay: 'MP4 replay (1)',
         reference: 'Reference (1)',
+        agent: 'AI MCP (1)',
       },
       columns: {
         pkg: 'Package',
@@ -869,9 +959,9 @@ export const UI_COPY = {
       },
     },
     contracts: {
-      heading: 'Four contracts that keep independent releases compatible',
+      heading: 'Five contracts that keep independent releases compatible',
       intro:
-        'All seven packages release on their own cadence while staying interoperable through a versioned event protocol, byte-hash gates, step/journey diffs and a two-file MP4 replay interface.',
+        'All eight packages release on their own cadence while staying interoperable through a versioned event protocol, byte-hash gates, step/journey diffs, two-file MP4 replay and a workspace-sandboxed MCP server.',
     },
     validator: {
       heading: 'Local JSON Contract Validator',

@@ -1,6 +1,6 @@
 # @ihyeon QA Suite
 
-Standalone-first compatibility hub for the seven `@ihyeon` npm packages covering browser error capture, regression test generation, local Flow QA runs and cross-environment journeys, captioned MP4 replay, and CI reference verification.
+Standalone-first compatibility hub for the eight `@ihyeon` npm packages covering browser error capture, regression test generation, local Flow QA runs and cross-environment journeys, captioned MP4 replay, CI reference verification, and local stdio MCP agent integration.
 
 Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), defaulting to English with a Korean (`?lang=ko`) toggle.
 
@@ -13,13 +13,14 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 - `@ihyeon/flow-qa` (`0.16.0`)
 - `@ihyeon/demo-video` (`0.5.0`)
 - `@ihyeon/return-review-console` (`0.4.6`)
+- `@ihyeon/qa-mcp` (`0.1.0`)
 
-## Weekly 7-package canary E2E
+## Weekly 8-package canary E2E
 
 `.github/workflows/canary-e2e.yml` runs weekly (and on `workflow_dispatch`) on both `ubuntu-latest` and `windows-latest` against public npm `@latest`:
 
 - `scripts/canary-e2e.mjs`: installs the packages across five isolated `npm` consumer directories to verify standalone installation and full cross-package artifact handoff (`eventId` → `error-to-test` → `flow-qa` → `demo-video` MP4 + `return-review-console` SQLite restart persistence).
-- `scripts/canary-pnpm-strict.mjs`: co-installs all seven `@ihyeon/*@latest` packages under strict isolated `pnpm` (`hoist=false`, `shamefully-hoist=false`) and checks ESM, CJS `require()`, and CLI `--help` without hoisting.
+- `scripts/canary-pnpm-strict.mjs`: co-installs all eight `@ihyeon/*@latest` packages under strict isolated `pnpm` (`hoist=false`, `shamefully-hoist=false`) and checks ESM, CJS `require()`, and CLI `--help` without hoisting.
 
 ```sh
 node scripts/canary-e2e.mjs
