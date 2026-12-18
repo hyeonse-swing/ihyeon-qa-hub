@@ -1,4 +1,4 @@
-name: Weekly 7-Package Canary E2E
+name: Weekly 10-Package Canary E2E
 
 on:
   schedule:
@@ -62,8 +62,8 @@ jobs:
         if: runner.os == 'Windows'
         run: npx --yes playwright install chromium
 
-      - name: Run 7-package cross-package canary E2E (npm)
+      - name: Run 10-package cross-package canary E2E (npm)
         run: node scripts/canary-e2e.mjs
 
-      - name: Run 7-package strict isolated consumer check (pnpm)
+      - name: Run 10-package strict isolated consumer check (pnpm)
         run: node scripts/canary-pnpm-strict.mjs

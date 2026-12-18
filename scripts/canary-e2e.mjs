@@ -17,6 +17,7 @@ import {
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -769,6 +770,9 @@ async function runStep3Flow(rootDir, artifactsDir, ettResult, targetUrl) {
   log(`Step 3 passed: flow-qa run passed case=${ettResult.tracedCaseId}, suiteHash=${savedReport.suiteHash}`);
   return {
     version: pkg.version,
+    consumerDir: dir,
+    workspaceDir,
+    runDirName: runDirs[runDirs.length - 1],
     runId: savedReport.runId ?? runDirs[runDirs.length - 1],
     savedSuitePath,
     savedReportPath,
@@ -836,6 +840,7 @@ async function runStep4Video(rootDir, artifactsDir, flowResult) {
   );
 
   // Check doctor (and install Chromium if needed)
+  let useWebmFallback = false;
   let doctorRes = await runNodeBin(videoBin, ['doctor'], {
     cwd: dir,
     allowExitCodes: [0, 1],
@@ -845,9 +850,16 @@ async function runStep4Video(rootDir, artifactsDir, flowResult) {
     if (/(?:error|missing|fail)[^\n]*(?:chromium|browser)|executable doesn't exist/i.test(doctorOutput)) {
       log('Demo Video Chromium missing; running demo-video install-browser...');
       await runNodeBin(videoBin, ['install-browser'], { cwd: dir });
-      doctorRes = await runNodeBin(videoBin, ['doctor'], { cwd: dir });
-    } else {
-      throw new Error(`demo-video doctor failed:\n${doctorRes.stdout}\n${doctorRes.stderr}`);
+      doctorRes = await runNodeBin(videoBin, ['doctor'], { cwd: dir, allowExitCodes: [0, 1] });
+    }
+    if (doctorRes.code !== 0) {
+      const postOutput = `${doctorRes.stdout}\n${doctorRes.stderr}`;
+      if (process.env.CANARY_ALLOW_WEBM_FALLBACK === '1' && /ffmpeg/i.test(postOutput)) {
+        log('FFmpeg absent locally and CANARY_ALLOW_WEBM_FALLBACK=1; testing demo-video --format webm fallback');
+        useWebmFallback = true;
+      } else {
+        throw new Error(`demo-video doctor failed:\n${doctorRes.stdout}\n${doctorRes.stderr}`);
+      }
     }
   }
 
@@ -858,6 +870,39 @@ async function runStep4Video(rootDir, artifactsDir, flowResult) {
   await copyFile(flowResult.savedReportPath, join(handoffDir, 'qa-report.json'));
   const handoffFiles = (await readdir(handoffDir)).sort();
   assert.deepEqual(handoffFiles, ['qa-report.json', 'suite.json']);
+
+  if (useWebmFallback) {
+    const webmPath = join(artifactsDir, 'canary-replay.webm');
+    await runNodeBin(
+      videoBin,
+      ['replay', handoffDir, '--case', flowResult.caseId, '--format', 'webm', '--out', webmPath],
+      { cwd: dir },
+    );
+    const webmStat = await stat(webmPath);
+    assert.ok(webmStat.size > 0, 'Generated WebM must be non-empty');
+    const header = (await readFile(webmPath)).subarray(0, 4);
+    assert.deepEqual([...header], [0x1a, 0x45, 0xdf, 0xa3], 'Generated WebM must start with EBML header');
+    log(`Step 4 passed (WebM fallback): ${webmStat.size} bytes`);
+    return {
+      version: pkg.version,
+      mp4: {
+        codec: 'webm-fallback',
+        bytes: webmStat.size,
+      },
+      checks: {
+        installedPackages: installed,
+        installedPackageCount: installed.length,
+        noTsxInstalled: true,
+        noFlowQaInstalled: true,
+        cliVersionMatches: true,
+        esmAndCjs: true,
+        doctorPassed: false,
+        webmFallbackVerified: true,
+        twoFileHandoffOnly: true,
+        ffprobeVerified: false,
+      },
+    };
+  }
 
   const mp4Path = join(artifactsDir, 'canary-replay.mp4');
   await runNodeBin(
@@ -1057,6 +1102,316 @@ async function runStep5Returns(rootDir, artifactsDir) {
   };
 }
 
+async function runStep6Webview(rootDir, flowResult, targetUrl) {
+  const dir = await setupConsumer(rootDir, 'consumer-webview', [
+    '@ihyeon/webview-bridge-mock@latest',
+  ]);
+  const pkg = await readInstalledPackageJson(dir, '@ihyeon/webview-bridge-mock');
+  const installed = await listInstalledPackages(dir);
+
+  assert.equal(
+    Object.keys(pkg.dependencies ?? {}).length,
+    0,
+    '@ihyeon/webview-bridge-mock must have 0 runtime dependencies',
+  );
+  assert.deepEqual(
+    installed,
+    ['@ihyeon/webview-bridge-mock'],
+    `Expected only @ihyeon/webview-bridge-mock in node_modules, found: ${installed.join(', ')}`,
+  );
+
+  // Verify CJS require() across all 3 subpaths
+  await runCmd(
+    process.execPath,
+    [
+      '-e',
+      `
+      const assert = require('node:assert/strict');
+      const root = require('@ihyeon/webview-bridge-mock');
+      const pw = require('@ihyeon/webview-bridge-mock/playwright');
+      const insp = require('@ihyeon/webview-bridge-mock/inspector');
+      assert.equal(typeof root.createBridgeMock, 'function');
+      assert.equal(typeof pw.installPlaywrightBridge, 'function');
+      assert.equal(typeof insp.mountBridgeInspector, 'function');
+      `,
+    ],
+    { cwd: dir },
+  );
+
+  // Verify ESM + live Playwright Chromium WebView bridge roundtrip against synthetic target
+  const playwrightEntryUrl = pathToFileURL(
+    join(flowResult.consumerDir, 'node_modules', 'playwright', 'index.mjs'),
+  ).href;
+
+  const e2eScript = `
+    import assert from 'node:assert/strict';
+    import { createBridgeMock } from '@ihyeon/webview-bridge-mock';
+    import { installPlaywrightBridge } from '@ihyeon/webview-bridge-mock/playwright';
+    import { mountBridgeInspector } from '@ihyeon/webview-bridge-mock/inspector';
+    import { chromium } from ${JSON.stringify(playwrightEntryUrl)};
+
+    assert.equal(typeof createBridgeMock, 'function');
+    assert.equal(typeof mountBridgeInspector, 'function');
+
+    const executablePath = chromium.executablePath();
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      const bridge = await installPlaywrightBridge(page, {
+        adapters: ['ios-webkit', 'android-interface'],
+        scenario: 'payment-success',
+        safeArea: 'iphone-dynamic-island',
+      });
+      await page.goto(${JSON.stringify(`${targetUrl}/checkout`)}, { waitUntil: 'domcontentloaded' });
+      const receipt = await page.evaluate(() => new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('native:paymentResult timeout')), 5000);
+        window.addEventListener('native:paymentResult', (ev) => {
+          clearTimeout(timer);
+          resolve(ev.detail);
+        }, { once: true });
+        window.webkit.messageHandlers.requestPayment.postMessage({ orderId: 'canary-10', amount: 12000 });
+      }));
+      assert.equal(receipt.status, 'succeeded');
+      assert.equal(receipt.receiptId, 'rcpt_mock_001');
+      const call = await bridge.expectCall('requestPayment', { adapter: 'ios-webkit', timeoutMs: 3000 });
+      assert.equal(call.channel, 'requestPayment');
+      const timeline = await bridge.getTimeline();
+      assert.ok(timeline.length >= 1);
+      console.log(JSON.stringify({
+        executablePath,
+        receiptId: receipt.receiptId,
+        timelineCount: timeline.length,
+      }));
+    } finally {
+      await browser.close();
+    }
+  `;
+
+  const res = await runCmd(process.execPath, ['--input-type=module', '-e', e2eScript], {
+    cwd: dir,
+  });
+  const output = JSON.parse(res.stdout.trim());
+
+  log(`Step 6 passed: webview-bridge-mock roundtrip receipt=${output.receiptId} (timeline=${output.timelineCount})`);
+  return {
+    version: pkg.version,
+    chromiumExecutablePath: output.executablePath,
+    receiptId: output.receiptId,
+    timelineCount: output.timelineCount,
+    checks: {
+      zeroRuntimeDeps: true,
+      installedPackageCount: installed.length,
+      esmAndCjsAll3Subpaths: true,
+      playwrightBridgeRoundtrip: true,
+    },
+  };
+}
+
+async function runStep7Perf(rootDir, artifactsDir, targetUrl, chromiumExecutablePath) {
+  const dir = await setupConsumer(rootDir, 'consumer-perf', ['@ihyeon/perf-median@latest']);
+  const pkg = await readInstalledPackageJson(dir, '@ihyeon/perf-median');
+  const perfBin = await resolvePackageBinScript(dir, '@ihyeon/perf-median', 'perf-median');
+
+  const versionRes = await runNodeBin(perfBin, ['--version'], { cwd: dir });
+  assert.equal(versionRes.stdout.trim(), pkg.version, 'perf-median --version must match package.json');
+
+  // Verify CJS + ESM for . and ./core
+  await runCmd(
+    process.execPath,
+    [
+      '-e',
+      `
+      const assert = require('node:assert/strict');
+      const root = require('@ihyeon/perf-median');
+      const core = require('@ihyeon/perf-median/core');
+      assert.equal(typeof root.measureUrl, 'function');
+      assert.equal(core.computeStats([100, 110, 500]).median, 110);
+      `,
+    ],
+    { cwd: dir },
+  );
+  await runCmd(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+      import assert from 'node:assert/strict';
+      import { measureUrl } from '@ihyeon/perf-median';
+      import { computeStats } from '@ihyeon/perf-median/core';
+      assert.equal(typeof measureUrl, 'function');
+      assert.equal(computeStats([100, 110, 500]).median, 110);
+      `,
+    ],
+    { cwd: dir },
+  );
+
+  const doctorArgs = ['doctor', '--json'];
+  if (chromiumExecutablePath && existsSync(chromiumExecutablePath)) {
+    doctorArgs.push('--chrome-path', chromiumExecutablePath);
+  }
+  const doctorRes = await runNodeBin(perfBin, doctorArgs, { cwd: dir });
+  const doctor = JSON.parse(doctorRes.stdout);
+  assert.equal(doctor.chromeFound, true, `Expected perf-median doctor to locate Chrome: ${doctorRes.stdout}`);
+
+  const baselinePath = join(artifactsDir, 'perf-baseline.json');
+  const reportMdPath = join(artifactsDir, 'perf-compare.md');
+  const measureArgs = [
+    'measure',
+    '--url',
+    `${targetUrl}/checkout`,
+    '--runs',
+    '1',
+    '--preset',
+    'desktop',
+    '--out',
+    baselinePath,
+  ];
+  if (doctor.chromePath) {
+    measureArgs.push('--chrome-path', doctor.chromePath);
+  }
+  await runNodeBin(perfBin, measureArgs, { cwd: dir });
+
+  const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
+  assert.equal(baseline.schemaVersion, 'perf-median/report-1');
+  assert.ok(typeof baseline.summary?.scores?.performance?.median === 'number');
+
+  await runNodeBin(
+    perfBin,
+    ['compare', baselinePath, baselinePath, '--format', 'md', '--out', reportMdPath],
+    { cwd: dir },
+  );
+  const reportMd = await readFile(reportMdPath, 'utf8');
+  assert.ok(reportMd.length > 50, 'Expected non-empty markdown comparison report');
+
+  const medianScore = baseline.summary.scores.performance.median;
+  log(`Step 7 passed: perf-median measured score=${medianScore} and compared markdown report`);
+  return {
+    version: pkg.version,
+    medianPerformanceScore: medianScore,
+    checks: {
+      cliVersionMatches: true,
+      esmAndCjsDotAndCore: true,
+      doctorChromeFound: true,
+      liveMeasureAndCompare: true,
+    },
+  };
+}
+
+async function runStep8Mcp(rootDir, belResult, flowResult) {
+  const dir = await setupConsumer(rootDir, 'consumer-mcp', ['@ihyeon/qa-mcp@latest']);
+  const pkg = await readInstalledPackageJson(dir, '@ihyeon/qa-mcp');
+  const mcpBin = await resolvePackageBinScript(dir, '@ihyeon/qa-mcp', 'qa-mcp');
+
+  const versionRes = await runNodeBin(mcpBin, ['--version'], { cwd: dir });
+  assert.equal(versionRes.stdout.trim(), pkg.version, 'qa-mcp --version must match package.json');
+
+  // Verify CJS + ESM
+  await runCmd(
+    process.execPath,
+    [
+      '-e',
+      `
+      const assert = require('node:assert/strict');
+      const mcp = require('@ihyeon/qa-mcp');
+      assert.equal(typeof mcp.createQaMcpServer, 'function');
+      assert.equal(typeof mcp.validateContractJson, 'function');
+      `,
+    ],
+    { cwd: dir },
+  );
+
+  const doctorRes = await runNodeBin(
+    mcpBin,
+    ['doctor', '--workspace', flowResult.workspaceDir, '--json'],
+    { cwd: dir },
+  );
+  const doctor = JSON.parse(doctorRes.stdout);
+  assert.equal(doctor.package, '@ihyeon/qa-mcp');
+
+  // Live stdio MCP handshake inspecting real Step 1 + Step 3 artifacts
+  const errorLogRaw = await readFile(belResult.errorLogPath, 'utf8');
+  const reportRelPath = `.flowqa/runs/${flowResult.runDirName}/qa-report.json`;
+  const mcpScript = `
+    import assert from 'node:assert/strict';
+    import { createQaMcpServer, validateContractJson } from '@ihyeon/qa-mcp';
+    import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+    import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+
+    assert.equal(typeof createQaMcpServer, 'function');
+    assert.equal(typeof validateContractJson, 'function');
+
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [${JSON.stringify(mcpBin)}, '--workspace', ${JSON.stringify(flowResult.workspaceDir)}],
+      stderr: 'pipe',
+    });
+    const client = new Client({ name: 'canary-e2e-client', version: '1.0.0' });
+    await client.connect(transport);
+    try {
+      const { tools } = await client.listTools();
+      const toolNames = tools.map((t) => t.name).sort();
+      assert.equal(toolNames.length, 6, 'Expected 6 MCP tools, got: ' + toolNames.join(', '));
+
+      const runsRes = await client.readResource({ uri: 'qa://workspace/runs' });
+      const runsPayload = JSON.parse(runsRes.contents[0].text);
+      assert.ok(Array.isArray(runsPayload.runs) && runsPayload.runs.length >= 1, 'Expected saved Flow QA run in qa://workspace/runs');
+      assert.equal(runsPayload.runs[0].passed, 1);
+
+      const pairRes = await client.callTool({
+        name: 'qa_validate_contract',
+        arguments: {
+          filePath: 'cases/error-to-test.json',
+          secondaryFilePath: ${JSON.stringify(reportRelPath)},
+        },
+      });
+      assert.notEqual(pairRes.isError, true);
+      const pairJson = JSON.parse(pairRes.content[0].text);
+      assert.equal(pairJson.valid, true);
+      assert.equal(pairJson.pairKind, 'suite+report');
+
+      const belRes = await client.callTool({
+        name: 'qa_validate_contract',
+        arguments: {
+          json: ${JSON.stringify(errorLogRaw)},
+          secondaryJson: ${JSON.stringify(JSON.stringify({ project: belResult.project, eventId: belResult.eventId }))},
+        },
+      });
+      assert.notEqual(belRes.isError, true, 'belRes error: ' + JSON.stringify(belRes));
+      const belJson = JSON.parse(belRes.content[0].text);
+      assert.equal(belJson.valid, true);
+      assert.equal(belJson.pairKind, 'errors+reference');
+
+      console.log(JSON.stringify({
+        toolCount: toolNames.length,
+        discoveredRuns: runsPayload.runs.length,
+        pairKind: pairJson.pairKind,
+        belValid: belJson.valid,
+      }));
+    } finally {
+      await client.close();
+    }
+  `;
+
+  const res = await runCmd(process.execPath, ['--input-type=module', '-e', mcpScript], {
+    cwd: dir,
+  });
+  const mcpOut = JSON.parse(res.stdout.trim());
+
+  log(`Step 8 passed: qa-mcp stdio verified ${mcpOut.toolCount} tools, ${mcpOut.discoveredRuns} workspace run(s), and suite+report pair`);
+  return {
+    version: pkg.version,
+    toolCount: mcpOut.toolCount,
+    discoveredRuns: mcpOut.discoveredRuns,
+    checks: {
+      cliVersionMatches: true,
+      esmAndCjs: true,
+      doctorPassed: true,
+      stdioHandshakeAndArtifactValidation: true,
+    },
+  };
+}
+
 async function main() {
   const startedAt = new Date().toISOString();
   const rootDir = await mkdtemp(join(tmpdir(), 'ihyeon-canary-e2e-'));
@@ -1074,6 +1429,9 @@ async function main() {
     const flow = await runStep3Flow(rootDir, artifactsDir, ett, syntheticServer.url);
     const video = await runStep4Video(rootDir, artifactsDir, flow);
     const returns = await runStep5Returns(rootDir, artifactsDir);
+    const webview = await runStep6Webview(rootDir, flow, syntheticServer.url);
+    const perf = await runStep7Perf(rootDir, artifactsDir, syntheticServer.url, webview.chromiumExecutablePath);
+    const mcp = await runStep8Mcp(rootDir, bel, flow);
 
     const summary = {
       status: 'passed',
@@ -1087,6 +1445,9 @@ async function main() {
         '@ihyeon/flow-qa': flow.version,
         '@ihyeon/demo-video': video.version,
         '@ihyeon/return-review-console': returns.version,
+        '@ihyeon/webview-bridge-mock': webview.version,
+        '@ihyeon/perf-median': perf.version,
+        '@ihyeon/qa-mcp': mcp.version,
       },
       chain: {
         project: bel.project,
@@ -1102,6 +1463,17 @@ async function main() {
           status: returns.persistedStatus,
           memo: returns.persistedMemo,
         },
+        webviewBridge: {
+          receiptId: webview.receiptId,
+          timelineCount: webview.timelineCount,
+        },
+        perfMedian: {
+          medianPerformanceScore: perf.medianPerformanceScore,
+        },
+        qaMcp: {
+          toolCount: mcp.toolCount,
+          discoveredRuns: mcp.discoveredRuns,
+        },
       },
       isolationAndIntegrity: {
         consumerBel: bel.checks,
@@ -1109,6 +1481,9 @@ async function main() {
         consumerFlow: flow.checks,
         consumerVideo: video.checks,
         consumerReturns: returns.checks,
+        consumerWebview: webview.checks,
+        consumerPerf: perf.checks,
+        consumerMcp: mcp.checks,
       },
     };
 
