@@ -437,13 +437,16 @@ test('handles malformed JSON, non-object roots, unknown schemas, unsupported pai
   assert.equal(unsupportedPair.pairKind, 'unsupported');
   assert.equal(unsupportedPair.errors[0]?.code, 'UNSUPPORTED_PAIR');
 
-  assert.equal(CONTRACT_PRESETS.length, 7);
+  assert.equal(CONTRACT_PRESETS.length, 10);
   const belPreset = CONTRACT_PRESETS.find((p) => p.id === 'bel-export')!;
   const pairPreset = CONTRACT_PRESETS.find((p) => p.id === 'flow-qa-pair')!;
   const perfReportPreset = CONTRACT_PRESETS.find((p) => p.id === 'perf-report')!;
   const perfBudgetPreset = CONTRACT_PRESETS.find((p) => p.id === 'perf-budget')!;
   const perfPairPreset = CONTRACT_PRESETS.find((p) => p.id === 'perf-report-budget-pair')!;
   const webviewPreset = CONTRACT_PRESETS.find((p) => p.id === 'webview-timeline')!;
+  const a11yReportPreset = CONTRACT_PRESETS.find((p) => p.id === 'a11y-report')!;
+  const a11yBaselinePreset = CONTRACT_PRESETS.find((p) => p.id === 'a11y-baseline')!;
+  const a11yPairPreset = CONTRACT_PRESETS.find((p) => p.id === 'a11y-report-baseline-pair')!;
   const invalidPreset = CONTRACT_PRESETS.find((p) => p.id === 'invalid-sample')!;
 
   for (const preset of CONTRACT_PRESETS) {
@@ -479,6 +482,24 @@ test('handles malformed JSON, non-object roots, unknown schemas, unsupported pai
   assert.equal(webviewRes.valid, true);
   assert.equal(webviewRes.contractKind, 'webview-bridge-mock/timeline-1');
   assert.equal(webviewRes.warnings.length, 0);
+
+  const a11yReportRes = validateContractJson(a11yReportPreset.primaryJson, 'en');
+  assert.equal(a11yReportRes.valid, true);
+  assert.equal(a11yReportRes.contractKind, 'a11y-gate/report-1');
+  assert.equal(a11yReportRes.warnings.length, 0);
+
+  const a11yBaselineRes = validateContractJson(a11yBaselinePreset.primaryJson, 'ko');
+  assert.equal(a11yBaselineRes.valid, true);
+  assert.equal(a11yBaselineRes.contractKind, 'a11y-gate/baseline-1');
+  assert.equal(a11yBaselineRes.warnings.length, 0);
+
+  const a11yPairRes = validateContractPair(
+    a11yPairPreset.primaryJson,
+    a11yPairPreset.secondaryJson ?? '',
+    'en',
+  );
+  assert.equal(a11yPairRes.valid, true);
+  assert.equal(a11yPairRes.pairKind, 'a11y-report+baseline');
 
   const invalidRes = validateContractJson(invalidPreset.primaryJson, 'en');
   assert.equal(invalidRes.valid, false);
@@ -811,4 +832,390 @@ test('cross-contract pair check perf-report+budget evaluates thresholds in eithe
   assert.ok(failKoReversed.errors.some((e) => e.path === 'budget.json$.minPerformanceScore'));
   assert.ok(failKoReversed.errors.some((e) => e.path === 'budget.json$.maxTotalBytes'));
   assert.ok(failKoReversed.errors.some((e) => e.path === 'budget.json$.maxScriptBytes'));
+});
+
+function makeA11yReport(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    schemaVersion: 'a11y-gate/report-1',
+    generatedAt: '2026-12-21T02:00:00.000Z',
+    toolVersion: '0.1.0',
+    origin: 'http://127.0.0.1:4173',
+    routes: ['/', '/checkout'],
+    themes: ['light', 'dark'],
+    viewports: [
+      { name: 'desktop', width: 1280, height: 800 },
+      { name: 'mobile', width: 390, height: 844 },
+    ],
+    tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    axeVersion: '4.14.1',
+    targets: [
+      {
+        route: '/',
+        url: 'http://127.0.0.1:4173/',
+        theme: 'light',
+        viewport: 'desktop',
+        width: 1280,
+        height: 800,
+        violationCount: 0,
+        passesCount: 35,
+        incompleteCount: 0,
+        durationMs: 180,
+      },
+      {
+        route: '/checkout',
+        url: 'http://127.0.0.1:4173/checkout',
+        theme: 'dark',
+        viewport: 'mobile',
+        width: 390,
+        height: 844,
+        violationCount: 0,
+        passesCount: 35,
+        incompleteCount: 0,
+        durationMs: 170,
+      },
+    ],
+    summary: {
+      totalTargets: 2,
+      totalViolations: 0,
+      byImpact: { critical: 0, serious: 0, moderate: 0, minor: 0, unknown: 0 },
+      byTheme: { light: 0, dark: 0 },
+    },
+    violations: [],
+    ...overrides,
+  };
+}
+
+test('validates a11y-gate/report-1 in EN and KO, warns on violations, and rejects invalid reports', () => {
+  const cleanEn = validateContractJson(JSON.stringify(makeA11yReport()), 'en');
+  assert.equal(cleanEn.valid, true);
+  assert.equal(cleanEn.contractKind, 'a11y-gate/report-1');
+  assert.equal(cleanEn.packageName, '@ihyeon/a11y-gate');
+  assert.equal(cleanEn.metadata.a11yOrigin, 'http://127.0.0.1:4173');
+  assert.deepEqual(cleanEn.metadata.a11yRoutes, ['/', '/checkout']);
+  assert.deepEqual(cleanEn.metadata.a11yThemes, ['light', 'dark']);
+  assert.deepEqual(cleanEn.metadata.a11yViewports, ['desktop', 'mobile']);
+  assert.equal(cleanEn.metadata.a11yAxeVersion, '4.14.1');
+  assert.equal(cleanEn.metadata.a11yTotalTargets, 2);
+  assert.equal(cleanEn.metadata.a11yViolationCount, 0);
+  assert.equal(cleanEn.warnings.length, 0);
+  assert.match(cleanEn.nextCommand ?? '', /@ihyeon\/a11y-gate compare/);
+
+  const withViolationKo = validateContractJson(
+    JSON.stringify(
+      makeA11yReport({
+        summary: {
+          totalTargets: 2,
+          totalViolations: 0,
+          byImpact: { critical: 1, serious: 0, moderate: 0, minor: 0, unknown: 0 },
+          byTheme: { light: 0, dark: 1 },
+        },
+        violations: [
+          {
+            fingerprint: 'fp_contrast_01',
+            route: '/checkout',
+            theme: 'dark',
+            viewport: 'mobile',
+            ruleId: 'color-contrast',
+            impact: 'critical',
+            description: 'Contrast too low',
+            help: 'Ensure contrast',
+            helpUrl: 'https://dequeuniversity.com/rules/axe/4.14/color-contrast',
+            tags: ['wcag2aa'],
+            target: ['button#pay'],
+            htmlSnippet: '<button id="pay">Pay</button>',
+            failureSummary: 'Fix color contrast',
+          },
+        ],
+      }),
+    ),
+    'ko',
+  );
+  assert.equal(withViolationKo.valid, true);
+  assert.equal(withViolationKo.metadata.a11yViolationCount, 1);
+  assert.equal(withViolationKo.metadata.a11yCriticalCount, 1);
+  assert.equal(withViolationKo.warnings.some((w) => w.code === 'A11Y_VIOLATIONS_PRESENT'), true);
+  assert.equal(withViolationKo.warnings.some((w) => w.code === 'A11Y_SUMMARY_MISMATCH'), true);
+  assert.match(withViolationKo.summary, /검증 통과/);
+
+  const invalidReport = validateContractJson(
+    JSON.stringify({
+      schemaVersion: 'a11y-gate/report-1',
+      generatedAt: 'not-a-date',
+      origin: '',
+      themes: ['sepia'],
+      viewports: [{ name: '', width: 0, height: -10 }],
+      targets: [{ route: '', theme: 'sepia', viewport: '' }],
+      violations: [
+        {
+          fingerprint: '',
+          route: '',
+          theme: 'sepia',
+          viewport: '',
+          ruleId: '',
+          impact: 'blocker',
+          target: 'not-array',
+        },
+      ],
+    }),
+    'en',
+  );
+  assert.equal(invalidReport.valid, false);
+  const codes = new Set(invalidReport.errors.map((e) => e.code));
+  assert.ok(codes.has('INVALID_A11Y_GENERATED_AT'));
+  assert.ok(codes.has('MISSING_A11Y_ORIGIN'));
+  assert.ok(codes.has('INVALID_A11Y_THEMES'));
+  assert.ok(codes.has('INVALID_A11Y_VIEWPORTS'));
+  assert.ok(codes.has('INVALID_A11Y_TARGETS'));
+  assert.ok(codes.has('MISSING_A11Y_FINGERPRINT'));
+  assert.ok(codes.has('MISSING_A11Y_ROUTE'));
+  assert.ok(codes.has('INVALID_A11Y_THEME'));
+  assert.ok(codes.has('MISSING_A11Y_VIEWPORT'));
+  assert.ok(codes.has('MISSING_A11Y_RULE_ID'));
+  assert.ok(codes.has('INVALID_A11Y_IMPACT'));
+  assert.ok(codes.has('INVALID_A11Y_TARGET'));
+  assert.equal(invalidReport.nextCommand, null);
+});
+
+test('validates a11y-gate/baseline-1 in EN and KO, warns on expired waivers, and rejects invalid waivers/entries', () => {
+  const validBaseline = JSON.stringify({
+    schemaVersion: 'a11y-gate/baseline-1',
+    generatedAt: '2026-12-20T09:00:00.000Z',
+    entries: [
+      {
+        fingerprint: 'fp_known_01',
+        route: '/legacy',
+        theme: 'dark',
+        viewport: 'desktop',
+        ruleId: 'color-contrast',
+        impact: 'serious',
+        target: ['.legacy-badge'],
+        reason: 'Scheduled redesign',
+      },
+    ],
+    waivers: [
+      {
+        id: 'w-active',
+        ruleId: 'frame-title',
+        route: '/checkout',
+        reason: 'Upstream widget update pending',
+        expiresAt: '2099-12-31',
+      },
+    ],
+  });
+
+  const okEn = validateContractJson(validBaseline, 'en');
+  assert.equal(okEn.valid, true);
+  assert.equal(okEn.contractKind, 'a11y-gate/baseline-1');
+  assert.equal(okEn.packageName, '@ihyeon/a11y-gate');
+  assert.equal(okEn.metadata.a11yBaselineEntries, 1);
+  assert.equal(okEn.metadata.a11yWaiverCount, 1);
+  assert.equal(okEn.warnings.length, 0);
+  assert.match(okEn.nextCommand ?? '', /@ihyeon\/a11y-gate scan/);
+
+  const expiredKo = validateContractJson(
+    JSON.stringify({
+      schemaVersion: 'a11y-gate/baseline-1',
+      generatedAt: '2026-12-20T09:00:00.000Z',
+      entries: [],
+      waivers: [
+        {
+          id: 'w-old',
+          ruleId: 'label',
+          reason: 'Temporary workaround',
+          expiresAt: '2020-01-01',
+        },
+      ],
+    }),
+    'ko',
+  );
+  assert.equal(expiredKo.valid, true);
+  assert.equal(expiredKo.metadata.a11yExpiredWaiverCount, 1);
+  assert.equal(expiredKo.warnings.some((w) => w.code === 'A11Y_WAIVER_EXPIRED'), true);
+  assert.match(expiredKo.summary, /만료 1건/);
+
+  const badBaseline = validateContractJson(
+    JSON.stringify({
+      schemaVersion: 'a11y-gate/baseline-1',
+      generatedAt: '',
+      entries: [
+        {
+          fingerprint: '',
+          route: '',
+          theme: 'auto',
+          viewport: '',
+          ruleId: '',
+          impact: 'high',
+          target: 'span',
+        },
+      ],
+      waivers: [
+        {
+          reason: '',
+          expiresAt: 'not-a-date',
+        },
+      ],
+    }),
+    'en',
+  );
+  assert.equal(badBaseline.valid, false);
+  const codes = new Set(badBaseline.errors.map((e) => e.code));
+  assert.ok(codes.has('INVALID_A11Y_GENERATED_AT'));
+  assert.ok(codes.has('MISSING_A11Y_FINGERPRINT'));
+  assert.ok(codes.has('MISSING_A11Y_WAIVER_REASON'));
+  assert.ok(codes.has('MISSING_A11Y_WAIVER_MATCHER'));
+  assert.ok(codes.has('INVALID_A11Y_WAIVER_EXPIRES_AT'));
+});
+
+test('cross-contract pair check a11y-report+baseline flags new violations and expired waivers in either slot order (KO & EN)', () => {
+  const knownViolation = {
+    fingerprint: 'fp_known_01',
+    route: '/checkout',
+    theme: 'dark',
+    viewport: 'mobile',
+    ruleId: 'color-contrast',
+    impact: 'serious',
+    description: 'Low contrast',
+    help: 'Increase contrast',
+    helpUrl: 'https://dequeuniversity.com/rules/axe/4.14/color-contrast',
+    tags: ['wcag2aa'],
+    target: ['.legacy-note'],
+    htmlSnippet: '<span class="legacy-note">Note</span>',
+    failureSummary: 'Fix contrast',
+  };
+  const waivedViolation = {
+    fingerprint: 'fp_waived_02',
+    route: '/checkout',
+    theme: 'light',
+    viewport: 'desktop',
+    ruleId: 'frame-title',
+    impact: 'moderate',
+    description: 'Missing title',
+    help: 'Add title',
+    helpUrl: 'https://dequeuniversity.com/rules/axe/4.14/frame-title',
+    tags: ['wcag2a'],
+    target: ['iframe.psp-widget'],
+    htmlSnippet: '<iframe class="psp-widget"></iframe>',
+    failureSummary: 'Add title attribute',
+  };
+  const newViolation = {
+    fingerprint: 'fp_new_03',
+    route: '/checkout',
+    theme: 'dark',
+    viewport: 'desktop',
+    ruleId: 'button-name',
+    impact: 'critical',
+    description: 'Button missing name',
+    help: 'Add accessible name',
+    helpUrl: 'https://dequeuniversity.com/rules/axe/4.14/button-name',
+    tags: ['wcag2a'],
+    target: ['button.icon-only'],
+    htmlSnippet: '<button class="icon-only"></button>',
+    failureSummary: 'Add aria-label',
+  };
+
+  const baselineJson = JSON.stringify({
+    schemaVersion: 'a11y-gate/baseline-1',
+    generatedAt: '2026-12-20T09:00:00.000Z',
+    entries: [
+      {
+        fingerprint: 'fp_known_01',
+        route: '/checkout',
+        theme: 'dark',
+        viewport: 'mobile',
+        ruleId: 'color-contrast',
+        impact: 'serious',
+        target: ['.legacy-note'],
+      },
+      {
+        fingerprint: 'fp_resolved_00',
+        route: '/',
+        theme: 'light',
+        viewport: 'desktop',
+        ruleId: 'image-alt',
+        impact: 'critical',
+        target: ['img.hero'],
+      },
+    ],
+    waivers: [
+      {
+        id: 'w-psp-iframe',
+        ruleId: 'frame-title',
+        selector: 'iframe.psp-widget',
+        reason: 'Waiting for PSP release',
+        expiresAt: '2099-12-31',
+      },
+    ],
+  });
+
+  const cleanCoveredReport = JSON.stringify(
+    makeA11yReport({
+      summary: {
+        totalTargets: 2,
+        totalViolations: 2,
+        byImpact: { critical: 0, serious: 1, moderate: 1, minor: 0, unknown: 0 },
+        byTheme: { light: 1, dark: 1 },
+      },
+      violations: [knownViolation, waivedViolation],
+    }),
+  );
+
+  // Order 1: report + baseline (EN)
+  const passEn = validateContractPair(cleanCoveredReport, baselineJson, 'en');
+  assert.equal(passEn.valid, true);
+  assert.equal(passEn.pairKind, 'a11y-report+baseline');
+  assert.equal(passEn.errors.length, 0);
+  assert.ok(passEn.matchedIds.includes('baseline:fp_known_01'));
+  assert.ok(passEn.matchedIds.includes('waived:w-psp-iframe'));
+  assert.ok(passEn.matchedIds.includes('resolved:fp_resolved_00'));
+  assert.match(passEn.summary, /0 new, 1 persisted, 1 waived, 1 resolved/);
+  assert.match(passEn.nextCommand ?? '', /@ihyeon\/a11y-gate compare/);
+
+  // Order 2: baseline + report (KO)
+  const passKo = validateContractPair(baselineJson, cleanCoveredReport, 'ko');
+  assert.equal(passKo.valid, true);
+  assert.equal(passKo.pairKind, 'a11y-report+baseline');
+  assert.match(passKo.summary, /접근성 회귀 게이트 통과/);
+
+  // Failing: new violation + expired waiver in both slot orders and locales
+  const regressedReport = JSON.stringify(
+    makeA11yReport({
+      summary: {
+        totalTargets: 2,
+        totalViolations: 2,
+        byImpact: { critical: 1, serious: 0, moderate: 1, minor: 0, unknown: 0 },
+        byTheme: { light: 1, dark: 1 },
+      },
+      violations: [waivedViolation, newViolation],
+    }),
+  );
+  const expiredWaiverBaseline = JSON.stringify({
+    schemaVersion: 'a11y-gate/baseline-1',
+    generatedAt: '2026-12-20T09:00:00.000Z',
+    entries: [],
+    waivers: [
+      {
+        id: 'w-expired-psp',
+        ruleId: 'frame-title',
+        selector: 'iframe.psp-widget',
+        reason: 'Old temporary waiver',
+        expiresAt: '2020-01-01',
+      },
+    ],
+  });
+
+  const failEn = validateContractPair(regressedReport, expiredWaiverBaseline, 'en');
+  assert.equal(failEn.valid, false);
+  assert.equal(failEn.pairKind, 'a11y-report+baseline');
+  assert.equal(failEn.errors.some((e) => e.code === 'PAIR_A11Y_EXPIRED_WAIVER'), true);
+  assert.equal(failEn.errors.some((e) => e.code === 'PAIR_A11Y_NEW_VIOLATION'), true);
+  assert.match(failEn.summary, /2 new violations, 1 expired waiver/);
+  assert.equal(failEn.nextCommand, null);
+
+  const failKoReversed = validateContractPair(expiredWaiverBaseline, regressedReport, 'ko');
+  assert.equal(failKoReversed.valid, false);
+  assert.equal(failKoReversed.pairKind, 'a11y-report+baseline');
+  assert.equal(failKoReversed.errors.some((e) => e.code === 'PAIR_A11Y_EXPIRED_WAIVER'), true);
+  assert.equal(failKoReversed.errors.some((e) => e.code === 'PAIR_A11Y_NEW_VIOLATION'), true);
+  assert.match(failKoReversed.summary, /접근성 회귀 게이트 실패/);
+  assert.match(failKoReversed.summary, /신규 위반 2건 · 만료 면제 1건/);
 });

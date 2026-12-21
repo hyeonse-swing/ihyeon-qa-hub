@@ -30,7 +30,7 @@ const NODES: NodeBox[] = [
   { id: 'flow-qa', stage: 'verify', x: 426, y: 78, w: 178, h: 60, title: 'flow-qa', sub: `${versionOf('flow-qa')} · journey` },
   { id: 'demo-video', stage: 'replay', x: 426, y: 168, w: 178, h: 54, title: 'demo-video', sub: `${versionOf('demo-video')} · MP4 replay` },
   { id: 'return-review-console', stage: 'reference', x: 12, y: 246, w: 288, h: 48, title: `return-review-console · ${versionOf('return-review-console')}`, sub: 'qa:pr CI harness (exit 2 -> 0)' },
-  { id: 'qa-mcp', stage: 'agent', x: 316, y: 246, w: 288, h: 48, title: `qa-mcp · ${versionOf('qa-mcp')}`, sub: 'stdio MCP · 6 sandboxed tools' },
+  { id: 'qa-mcp', stage: 'agent', x: 316, y: 246, w: 288, h: 48, title: `qa-mcp · ${versionOf('qa-mcp')}`, sub: 'stdio MCP · 9 sandboxed tools' },
 ];
 
 export function PipelineDiagram({

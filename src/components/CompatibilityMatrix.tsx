@@ -133,7 +133,7 @@ export function CompatibilityMatrix({ locale }: CompatibilityMatrixProps) {
         page={1}
         pageCount={1}
         onPageChange={() => {}}
-        pageSize={10}
+        pageSize={11}
         totalRows={sortedRows.length}
         locale={locale}
       />

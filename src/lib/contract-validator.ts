@@ -10,6 +10,8 @@ export type ContractKind =
   | 'perf-median/report-1'
   | 'perf-median/budget-1'
   | 'webview-bridge-mock/timeline-1'
+  | 'a11y-gate/report-1'
+  | 'a11y-gate/baseline-1'
   | 'unknown';
 
 export type PairCheckKind =
@@ -17,6 +19,7 @@ export type PairCheckKind =
   | 'export-and-reference'
   | 'export-and-profile'
   | 'perf-report+budget'
+  | 'a11y-report+baseline'
   | 'unsupported';
 
 export interface ValidationIssue {
@@ -62,6 +65,18 @@ export interface ContractMetadata {
   activeScenario?: string;
   evictedCount?: number;
   errorEntryCount?: number;
+  a11yOrigin?: string;
+  a11yRoutes?: string[];
+  a11yThemes?: string[];
+  a11yViewports?: string[];
+  a11yAxeVersion?: string;
+  a11yTotalTargets?: number;
+  a11yViolationCount?: number;
+  a11yCriticalCount?: number;
+  a11ySeriousCount?: number;
+  a11yBaselineEntries?: number;
+  a11yWaiverCount?: number;
+  a11yExpiredWaiverCount?: number;
 }
 
 export interface ContractValidationResult {
@@ -96,6 +111,9 @@ export type SamplePresetId =
   | 'perf-budget'
   | 'perf-report-budget-pair'
   | 'webview-timeline'
+  | 'a11y-report'
+  | 'a11y-baseline'
+  | 'a11y-report-baseline-pair'
   | 'invalid-sample';
 
 export interface SamplePreset {
@@ -132,6 +150,9 @@ const VALID_PERF_PRESETS = new Set(['mobile', 'desktop']);
 const VALID_BRIDGE_ADAPTERS = new Set(['ios-webkit', 'android-interface', 'rn-webview']);
 const VALID_BRIDGE_DIRECTIONS = new Set(['web->native', 'native->web']);
 const VALID_BRIDGE_STATUSES = new Set(['ok', 'error']);
+const VALID_A11Y_THEMES = new Set(['light', 'dark']);
+const VALID_A11Y_IMPACTS = new Set(['minor', 'moderate', 'serious', 'critical', 'unknown']);
+const A11Y_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const BUDGET_SCORE_MIN_KEYS = [
   'minPerformanceScore',
@@ -257,6 +278,10 @@ function getContractLabel(kind: ContractKind, locale: Locale): string {
         'WebView 브리지 타임라인 (timeline-1)',
         'WebView Bridge Timeline (timeline-1)',
       );
+    case 'a11y-gate/report-1':
+      return msg(locale, 'A11y Gate 스캔 보고서 (report-1)', 'A11y Gate Scan Report (report-1)');
+    case 'a11y-gate/baseline-1':
+      return msg(locale, 'A11y Gate 기준선 (baseline-1)', 'A11y Gate Baseline (baseline-1)');
     case 'unknown':
       return msg(locale, '알 수 없는 JSON 계약', 'Unknown JSON Contract');
   }
@@ -278,6 +303,9 @@ function getPackageName(kind: ContractKind): string | null {
       return '@ihyeon/perf-median';
     case 'webview-bridge-mock/timeline-1':
       return '@ihyeon/webview-bridge-mock';
+    case 'a11y-gate/report-1':
+    case 'a11y-gate/baseline-1':
+      return '@ihyeon/a11y-gate';
     case 'unknown':
       return null;
   }
@@ -310,6 +338,12 @@ function detectContractKind(data: PlainObject): ContractKind {
   }
   if (schemaVersion === 'webview-bridge-mock/timeline-1') {
     return 'webview-bridge-mock/timeline-1';
+  }
+  if (schemaVersion === 'a11y-gate/report-1') {
+    return 'a11y-gate/report-1';
+  }
+  if (schemaVersion === 'a11y-gate/baseline-1') {
+    return 'a11y-gate/baseline-1';
   }
   if (
     schemaVersion === undefined &&
@@ -2085,6 +2119,628 @@ function validateWebviewBridgeTimeline(
   };
 }
 
+function parseA11yExpirationMs(expiresAt: string): number | null {
+  const trimmed = expiresAt.trim();
+  if (!trimmed) return null;
+  const isoCandidate = A11Y_DATE_ONLY_RE.test(trimmed) ? `${trimmed}T23:59:59.999Z` : trimmed;
+  const parsed = Date.parse(isoCandidate);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+function matchesA11yWaiver(violation: PlainObject, waiver: PlainObject): boolean {
+  if (isNonEmptyString(waiver.fingerprint) && violation.fingerprint !== waiver.fingerprint.trim()) {
+    return false;
+  }
+  if (isNonEmptyString(waiver.ruleId) && violation.ruleId !== waiver.ruleId.trim()) {
+    return false;
+  }
+  if (isNonEmptyString(waiver.route) && violation.route !== waiver.route.trim()) {
+    return false;
+  }
+  if (isNonEmptyString(waiver.selector)) {
+    const selector = waiver.selector.trim();
+    const target = Array.isArray(violation.target)
+      ? violation.target.filter((item): item is string => typeof item === 'string')
+      : [];
+    const joined = target.join(' >> ');
+    const matched =
+      target.some((sel) => sel === selector || sel.includes(selector)) || joined.includes(selector);
+    if (!matched) return false;
+  }
+  return true;
+}
+
+function validateA11yReport(
+  data: PlainObject,
+  locale: Locale,
+  warnings: ValidationIssue[],
+): ContractValidationResult {
+  const errors: ValidationIssue[] = [];
+  const metadata: ContractMetadata = { schemaVersion: 'a11y-gate/report-1' };
+
+  if (!isValidTimestamp(data.generatedAt)) {
+    errors.push({
+      code: 'INVALID_A11Y_GENERATED_AT',
+      path: '$.generatedAt',
+      message: msg(
+        locale,
+        'generatedAt은 유효한 ISO-8601 타임스탬프여야 합니다.',
+        'generatedAt must be a valid ISO-8601 timestamp.',
+      ),
+    });
+  }
+
+  if (!isNonEmptyString(data.origin)) {
+    errors.push({
+      code: 'MISSING_A11Y_ORIGIN',
+      path: '$.origin',
+      message: msg(
+        locale,
+        '검사 대상 origin(비어 있지 않은 문자열)이 필요합니다.',
+        'Required non-empty string field "origin" is missing.',
+      ),
+    });
+  } else {
+    metadata.a11yOrigin = data.origin;
+  }
+
+  if (isNonEmptyString(data.axeVersion)) {
+    metadata.a11yAxeVersion = data.axeVersion;
+  }
+
+  if ('routes' in data && data.routes !== undefined) {
+    if (
+      !Array.isArray(data.routes) ||
+      data.routes.some((route) => !isNonEmptyString(route))
+    ) {
+      errors.push({
+        code: 'INVALID_A11Y_ROUTES',
+        path: '$.routes',
+        message: msg(
+          locale,
+          'routes는 비어 있지 않은 문자열 배열이어야 합니다.',
+          'routes must be an array of non-empty strings.',
+        ),
+      });
+    } else {
+      metadata.a11yRoutes = data.routes as string[];
+    }
+  }
+
+  if ('themes' in data && data.themes !== undefined) {
+    if (
+      !Array.isArray(data.themes) ||
+      data.themes.length === 0 ||
+      data.themes.some((theme) => !isNonEmptyString(theme) || !VALID_A11Y_THEMES.has(theme))
+    ) {
+      errors.push({
+        code: 'INVALID_A11Y_THEMES',
+        path: '$.themes',
+        message: msg(
+          locale,
+          'themes는 "light" 또는 "dark"만 포함하는 비어 있지 않은 배열이어야 합니다.',
+          'themes must be a non-empty array containing only "light" or "dark".',
+        ),
+      });
+    } else {
+      metadata.a11yThemes = data.themes as string[];
+    }
+  }
+
+  if ('viewports' in data && data.viewports !== undefined) {
+    if (!Array.isArray(data.viewports)) {
+      errors.push({
+        code: 'INVALID_A11Y_VIEWPORTS',
+        path: '$.viewports',
+        message: msg(
+          locale,
+          'viewports는 { name, width, height } 객체 배열이어야 합니다.',
+          'viewports must be an array of { name, width, height } objects.',
+        ),
+      });
+    } else {
+      const vpNames: string[] = [];
+      data.viewports.forEach((vp, idx) => {
+        if (
+          !isPlainObject(vp) ||
+          !isNonEmptyString(vp.name) ||
+          typeof vp.width !== 'number' ||
+          !Number.isFinite(vp.width) ||
+          vp.width <= 0 ||
+          typeof vp.height !== 'number' ||
+          !Number.isFinite(vp.height) ||
+          vp.height <= 0
+        ) {
+          errors.push({
+            code: 'INVALID_A11Y_VIEWPORTS',
+            path: `$.viewports[${idx}]`,
+            message: msg(
+              locale,
+              '각 뷰포트는 비어 있지 않은 name과 양수 width/height를 가져야 합니다.',
+              'Each viewport must have a non-empty name and positive width/height.',
+            ),
+          });
+        } else {
+          vpNames.push(vp.name);
+        }
+      });
+      if (vpNames.length > 0) {
+        metadata.a11yViewports = vpNames;
+      }
+    }
+  }
+
+  if ('targets' in data && data.targets !== undefined) {
+    if (!Array.isArray(data.targets)) {
+      errors.push({
+        code: 'INVALID_A11Y_TARGETS',
+        path: '$.targets',
+        message: msg(
+          locale,
+          'targets는 스캔 대상 객체 배열이어야 합니다.',
+          'targets must be an array of scan target objects.',
+        ),
+      });
+    } else {
+      metadata.a11yTotalTargets = data.targets.length;
+      data.targets.forEach((target, idx) => {
+        if (
+          !isPlainObject(target) ||
+          !isNonEmptyString(target.route) ||
+          !isNonEmptyString(target.theme) ||
+          !VALID_A11Y_THEMES.has(target.theme) ||
+          !isNonEmptyString(target.viewport)
+        ) {
+          errors.push({
+            code: 'INVALID_A11Y_TARGETS',
+            path: `$.targets[${idx}]`,
+            message: msg(
+              locale,
+              '각 스캔 대상은 route, theme("light"|"dark"), viewport를 포함해야 합니다.',
+              'Each scan target must include route, theme ("light"|"dark"), and viewport.',
+            ),
+          });
+        }
+      });
+    }
+  }
+
+  if (!Array.isArray(data.violations)) {
+    errors.push({
+      code: 'A11Y_VIOLATIONS_NOT_ARRAY',
+      path: '$.violations',
+      message: msg(
+        locale,
+        'violations 배열이 필요합니다.',
+        'A violations array is required for a11y-gate/report-1.',
+      ),
+    });
+  } else {
+    metadata.a11yViolationCount = data.violations.length;
+    let criticalCount = 0;
+    let seriousCount = 0;
+
+    data.violations.forEach((violation, idx) => {
+      const basePath = `$.violations[${idx}]`;
+      if (!isPlainObject(violation)) {
+        errors.push({
+          code: 'A11Y_VIOLATION_NOT_OBJECT',
+          path: basePath,
+          message: msg(locale, '각 위반 항목은 객체여야 합니다.', 'Each violation must be an object.'),
+        });
+        return;
+      }
+      if (!isNonEmptyString(violation.fingerprint)) {
+        errors.push({
+          code: 'MISSING_A11Y_FINGERPRINT',
+          path: `${basePath}.fingerprint`,
+          message: msg(
+            locale,
+            '비어 있지 않은 문자열 fingerprint가 필요합니다.',
+            'Required non-empty string field "fingerprint" is missing.',
+          ),
+        });
+      }
+      if (!isNonEmptyString(violation.route)) {
+        errors.push({
+          code: 'MISSING_A11Y_ROUTE',
+          path: `${basePath}.route`,
+          message: msg(
+            locale,
+            '비어 있지 않은 문자열 route가 필요합니다.',
+            'Required non-empty string field "route" is missing.',
+          ),
+        });
+      }
+      if (!isNonEmptyString(violation.theme) || !VALID_A11Y_THEMES.has(violation.theme)) {
+        errors.push({
+          code: 'INVALID_A11Y_THEME',
+          path: `${basePath}.theme`,
+          message: msg(
+            locale,
+            'theme은 "light" 또는 "dark"여야 합니다.',
+            'theme must be "light" or "dark".',
+          ),
+        });
+      }
+      if (!isNonEmptyString(violation.viewport)) {
+        errors.push({
+          code: 'MISSING_A11Y_VIEWPORT',
+          path: `${basePath}.viewport`,
+          message: msg(
+            locale,
+            '비어 있지 않은 문자열 viewport가 필요합니다.',
+            'Required non-empty string field "viewport" is missing.',
+          ),
+        });
+      }
+      if (!isNonEmptyString(violation.ruleId)) {
+        errors.push({
+          code: 'MISSING_A11Y_RULE_ID',
+          path: `${basePath}.ruleId`,
+          message: msg(
+            locale,
+            '비어 있지 않은 문자열 ruleId가 필요합니다.',
+            'Required non-empty string field "ruleId" is missing.',
+          ),
+        });
+      }
+      if (!isNonEmptyString(violation.impact) || !VALID_A11Y_IMPACTS.has(violation.impact)) {
+        errors.push({
+          code: 'INVALID_A11Y_IMPACT',
+          path: `${basePath}.impact`,
+          message: msg(
+            locale,
+            'impact는 minor, moderate, serious, critical, unknown 중 하나여야 합니다.',
+            'impact must be one of minor, moderate, serious, critical, or unknown.',
+          ),
+        });
+      } else {
+        if (violation.impact === 'critical') criticalCount += 1;
+        if (violation.impact === 'serious') seriousCount += 1;
+      }
+      if (
+        !Array.isArray(violation.target) ||
+        violation.target.some((sel) => typeof sel !== 'string')
+      ) {
+        errors.push({
+          code: 'INVALID_A11Y_TARGET',
+          path: `${basePath}.target`,
+          message: msg(
+            locale,
+            'target은 CSS 셀렉터 문자열 배열(string[])이어야 합니다.',
+            'target must be an array of CSS selector strings (string[]).',
+          ),
+        });
+      }
+    });
+
+    if (criticalCount > 0) metadata.a11yCriticalCount = criticalCount;
+    if (seriousCount > 0) metadata.a11ySeriousCount = seriousCount;
+
+    if (data.violations.length > 0) {
+      warnings.push({
+        code: 'A11Y_VIOLATIONS_PRESENT',
+        path: '$.violations',
+        message: msg(
+          locale,
+          `접근성 위반 ${data.violations.length}건이 감지되었습니다${criticalCount || seriousCount ? ` (critical ${criticalCount} · serious ${seriousCount})` : ''}. 기준선(baseline-1)과 쌍 검사로 신규 회귀 여부를 확인하세요.`,
+          `${data.violations.length} accessibility violation${data.violations.length === 1 ? '' : 's'} detected${criticalCount || seriousCount ? ` (${criticalCount} critical, ${seriousCount} serious)` : ''}. Pair with a baseline-1 file to check for new regressions.`,
+        ),
+      });
+    }
+  }
+
+  if (isPlainObject(data.summary)) {
+    if (
+      metadata.a11yTotalTargets === undefined &&
+      typeof data.summary.totalTargets === 'number' &&
+      Number.isInteger(data.summary.totalTargets) &&
+      data.summary.totalTargets >= 0
+    ) {
+      metadata.a11yTotalTargets = data.summary.totalTargets;
+    }
+    if (
+      Array.isArray(data.violations) &&
+      typeof data.summary.totalViolations === 'number' &&
+      data.summary.totalViolations !== data.violations.length
+    ) {
+      warnings.push({
+        code: 'A11Y_SUMMARY_MISMATCH',
+        path: '$.summary.totalViolations',
+        message: msg(
+          locale,
+          `summary.totalViolations(${data.summary.totalViolations})가 실제 violations.length(${data.violations.length})와 다릅니다.`,
+          `summary.totalViolations (${data.summary.totalViolations}) does not match violations.length (${data.violations.length}).`,
+        ),
+      });
+    }
+  }
+
+  const valid = errors.length === 0;
+  return {
+    valid,
+    contractKind: 'a11y-gate/report-1',
+    contractLabel: getContractLabel('a11y-gate/report-1', locale),
+    packageName: getPackageName('a11y-gate/report-1'),
+    summary: valid
+      ? msg(
+          locale,
+          `A11y Gate 보고서 검증 통과 (타겟 ${metadata.a11yTotalTargets ?? 0}개 · 위반 ${metadata.a11yViolationCount ?? 0}건).`,
+          `Valid A11y Gate report (${metadata.a11yTotalTargets ?? 0} target${metadata.a11yTotalTargets === 1 ? '' : 's'}, ${metadata.a11yViolationCount ?? 0} violation${metadata.a11yViolationCount === 1 ? '' : 's'}).`,
+        )
+      : msg(
+          locale,
+          `A11y Gate 보고서에서 ${errors.length}개 오류가 발견되었습니다.`,
+          `Found ${errors.length} validation error${errors.length === 1 ? '' : 's'} in A11y Gate report.`,
+        ),
+    metadata,
+    errors,
+    warnings,
+    nextCommand: valid
+      ? 'npx -y @ihyeon/a11y-gate compare ./a11y-baseline.json ./a11y-report.json --format md'
+      : null,
+  };
+}
+
+function validateA11yBaseline(
+  data: PlainObject,
+  locale: Locale,
+  warnings: ValidationIssue[],
+): ContractValidationResult {
+  const errors: ValidationIssue[] = [];
+  const metadata: ContractMetadata = { schemaVersion: 'a11y-gate/baseline-1' };
+
+  if (!isValidTimestamp(data.generatedAt)) {
+    errors.push({
+      code: 'INVALID_A11Y_GENERATED_AT',
+      path: '$.generatedAt',
+      message: msg(
+        locale,
+        'generatedAt은 유효한 ISO-8601 타임스탬프여야 합니다.',
+        'generatedAt must be a valid ISO-8601 timestamp.',
+      ),
+    });
+  }
+
+  if (!Array.isArray(data.entries)) {
+    errors.push({
+      code: 'A11Y_BASELINE_ENTRIES_NOT_ARRAY',
+      path: '$.entries',
+      message: msg(
+        locale,
+        'entries 배열이 필요합니다.',
+        'An entries array is required for a11y-gate/baseline-1.',
+      ),
+    });
+  } else {
+    metadata.a11yBaselineEntries = data.entries.length;
+    const seenFingerprints = new Set<string>();
+
+    data.entries.forEach((entry, idx) => {
+      const basePath = `$.entries[${idx}]`;
+      if (!isPlainObject(entry)) {
+        errors.push({
+          code: 'A11Y_BASELINE_ENTRY_NOT_OBJECT',
+          path: basePath,
+          message: msg(locale, '각 기준선 항목은 객체여야 합니다.', 'Each baseline entry must be an object.'),
+        });
+        return;
+      }
+      if (!isNonEmptyString(entry.fingerprint)) {
+        errors.push({
+          code: 'MISSING_A11Y_FINGERPRINT',
+          path: `${basePath}.fingerprint`,
+          message: msg(
+            locale,
+            '비어 있지 않은 문자열 fingerprint가 필요합니다.',
+            'Required non-empty string field "fingerprint" is missing.',
+          ),
+        });
+      } else {
+        if (seenFingerprints.has(entry.fingerprint)) {
+          warnings.push({
+            code: 'DUPLICATE_A11Y_FINGERPRINT',
+            path: `${basePath}.fingerprint`,
+            message: msg(
+              locale,
+              `중복된 기준선 fingerprint입니다: "${entry.fingerprint}"`,
+              `Duplicate baseline fingerprint: "${entry.fingerprint}".`,
+            ),
+          });
+        }
+        seenFingerprints.add(entry.fingerprint);
+      }
+      if (!isNonEmptyString(entry.route)) {
+        errors.push({
+          code: 'MISSING_A11Y_ROUTE',
+          path: `${basePath}.route`,
+          message: msg(
+            locale,
+            '비어 있지 않은 문자열 route가 필요합니다.',
+            'Required non-empty string field "route" is missing.',
+          ),
+        });
+      }
+      if (!isNonEmptyString(entry.theme) || !VALID_A11Y_THEMES.has(entry.theme)) {
+        errors.push({
+          code: 'INVALID_A11Y_THEME',
+          path: `${basePath}.theme`,
+          message: msg(
+            locale,
+            'theme은 "light" 또는 "dark"여야 합니다.',
+            'theme must be "light" or "dark".',
+          ),
+        });
+      }
+      if (!isNonEmptyString(entry.viewport)) {
+        errors.push({
+          code: 'MISSING_A11Y_VIEWPORT',
+          path: `${basePath}.viewport`,
+          message: msg(
+            locale,
+            '비어 있지 않은 문자열 viewport가 필요합니다.',
+            'Required non-empty string field "viewport" is missing.',
+          ),
+        });
+      }
+      if (!isNonEmptyString(entry.ruleId)) {
+        errors.push({
+          code: 'MISSING_A11Y_RULE_ID',
+          path: `${basePath}.ruleId`,
+          message: msg(
+            locale,
+            '비어 있지 않은 문자열 ruleId가 필요합니다.',
+            'Required non-empty string field "ruleId" is missing.',
+          ),
+        });
+      }
+      if (!isNonEmptyString(entry.impact) || !VALID_A11Y_IMPACTS.has(entry.impact)) {
+        errors.push({
+          code: 'INVALID_A11Y_IMPACT',
+          path: `${basePath}.impact`,
+          message: msg(
+            locale,
+            'impact는 minor, moderate, serious, critical, unknown 중 하나여야 합니다.',
+            'impact must be one of minor, moderate, serious, critical, or unknown.',
+          ),
+        });
+      }
+      if (!Array.isArray(entry.target) || entry.target.some((sel) => typeof sel !== 'string')) {
+        errors.push({
+          code: 'INVALID_A11Y_TARGET',
+          path: `${basePath}.target`,
+          message: msg(
+            locale,
+            'target은 CSS 셀렉터 문자열 배열(string[])이어야 합니다.',
+            'target must be an array of CSS selector strings (string[]).',
+          ),
+        });
+      }
+    });
+  }
+
+  let expiredWaiverCount = 0;
+  if ('waivers' in data && data.waivers !== undefined) {
+    if (!Array.isArray(data.waivers)) {
+      errors.push({
+        code: 'INVALID_A11Y_WAIVERS',
+        path: '$.waivers',
+        message: msg(
+          locale,
+          'waivers는 면제 객체 배열이어야 합니다.',
+          'waivers must be an array of waiver objects.',
+        ),
+      });
+    } else {
+      metadata.a11yWaiverCount = data.waivers.length;
+      const nowMs = Date.now();
+
+      data.waivers.forEach((waiver, idx) => {
+        const basePath = `$.waivers[${idx}]`;
+        if (!isPlainObject(waiver)) {
+          errors.push({
+            code: 'A11Y_WAIVER_NOT_OBJECT',
+            path: basePath,
+            message: msg(locale, '각 면제(waiver) 항목은 객체여야 합니다.', 'Each waiver must be an object.'),
+          });
+          return;
+        }
+        if (!isNonEmptyString(waiver.reason)) {
+          errors.push({
+            code: 'MISSING_A11Y_WAIVER_REASON',
+            path: `${basePath}.reason`,
+            message: msg(
+              locale,
+              '면제 사유 reason(비어 있지 않은 문자열)이 필요합니다.',
+              'Required non-empty string field "reason" is missing.',
+            ),
+          });
+        }
+        const hasMatcher =
+          isNonEmptyString(waiver.fingerprint) ||
+          isNonEmptyString(waiver.ruleId) ||
+          isNonEmptyString(waiver.route) ||
+          isNonEmptyString(waiver.selector);
+        if (!hasMatcher) {
+          errors.push({
+            code: 'MISSING_A11Y_WAIVER_MATCHER',
+            path: basePath,
+            message: msg(
+              locale,
+              '면제 항목에는 fingerprint, ruleId, route, selector 중 최소 1개 이상의 매처가 필요합니다.',
+              'Each waiver must specify at least one matcher (fingerprint, ruleId, route, or selector).',
+            ),
+          });
+        }
+        if ('expiresAt' in waiver && waiver.expiresAt !== undefined) {
+          const parsedMs = isNonEmptyString(waiver.expiresAt)
+            ? parseA11yExpirationMs(waiver.expiresAt)
+            : null;
+          if (parsedMs === null) {
+            errors.push({
+              code: 'INVALID_A11Y_WAIVER_EXPIRES_AT',
+              path: `${basePath}.expiresAt`,
+              message: msg(
+                locale,
+                'expiresAt은 유효한 YYYY-MM-DD 또는 ISO-8601 날짜 문자열이어야 합니다.',
+                'expiresAt must be a valid YYYY-MM-DD or ISO-8601 date string.',
+              ),
+            });
+          } else if (parsedMs < nowMs) {
+            expiredWaiverCount += 1;
+            const waiverLabel = isNonEmptyString(waiver.id)
+              ? waiver.id
+              : isNonEmptyString(waiver.ruleId)
+                ? waiver.ruleId
+                : `#${idx}`;
+            warnings.push({
+              code: 'A11Y_WAIVER_EXPIRED',
+              path: `${basePath}.expiresAt`,
+              message: msg(
+                locale,
+                `면제 "${waiverLabel}"의 만료일(${waiver.expiresAt})이 지났습니다. 기본 게이트 정책에서는 만료된 waiver가 실패를 유발합니다.`,
+                `Waiver "${waiverLabel}" expired on ${waiver.expiresAt}; expired waivers fail the default regression gate.`,
+              ),
+            });
+          }
+        }
+      });
+    }
+  } else {
+    metadata.a11yWaiverCount = 0;
+  }
+
+  if (expiredWaiverCount > 0) {
+    metadata.a11yExpiredWaiverCount = expiredWaiverCount;
+  }
+
+  const valid = errors.length === 0;
+  return {
+    valid,
+    contractKind: 'a11y-gate/baseline-1',
+    contractLabel: getContractLabel('a11y-gate/baseline-1', locale),
+    packageName: getPackageName('a11y-gate/baseline-1'),
+    summary: valid
+      ? msg(
+          locale,
+          `A11y Gate 기준선 검증 통과 (기준선 ${metadata.a11yBaselineEntries ?? 0}건 · 면제 ${metadata.a11yWaiverCount ?? 0}건${expiredWaiverCount > 0 ? ` · 만료 ${expiredWaiverCount}건` : ''}).`,
+          `Valid A11y Gate baseline (${metadata.a11yBaselineEntries ?? 0} entr${metadata.a11yBaselineEntries === 1 ? 'y' : 'ies'}, ${metadata.a11yWaiverCount ?? 0} waiver${metadata.a11yWaiverCount === 1 ? '' : 's'}${expiredWaiverCount > 0 ? `, ${expiredWaiverCount} expired` : ''}).`,
+        )
+      : msg(
+          locale,
+          `A11y Gate 기준선에서 ${errors.length}개 오류가 발견되었습니다.`,
+          `Found ${errors.length} validation error${errors.length === 1 ? '' : 's'} in A11y Gate baseline.`,
+        ),
+    metadata,
+    errors,
+    warnings,
+    nextCommand: valid
+      ? 'npx -y @ihyeon/a11y-gate scan --serve dist --baseline ./a11y-baseline.json --themes light,dark --viewports desktop,mobile'
+      : null,
+  };
+}
+
 export function validateContractJson(raw: string, locale: Locale): ContractValidationResult {
   const parsed = parseJsonSafe(raw, locale);
   if (!parsed.ok) {
@@ -2134,6 +2790,10 @@ export function validateContractJson(raw: string, locale: Locale): ContractValid
       return validatePerfMedianBudget(parsed.data, locale, warnings);
     case 'webview-bridge-mock/timeline-1':
       return validateWebviewBridgeTimeline(parsed.data, locale, warnings);
+    case 'a11y-gate/report-1':
+      return validateA11yReport(parsed.data, locale, warnings);
+    case 'a11y-gate/baseline-1':
+      return validateA11yBaseline(parsed.data, locale, warnings);
     case 'unknown':
       return {
         valid: false,
@@ -2154,8 +2814,8 @@ export function validateContractJson(raw: string, locale: Locale): ContractValid
             path: '$.schemaVersion',
             message: msg(
               locale,
-              '지원 형식: schemaVersion 1 (events[]), "error-to-test/profile-1", "flow-qa/suite-1", "flow-qa/report-1", "flow-qa/journey-report-1", "perf-median/report-1", "perf-median/budget-1", "webview-bridge-mock/timeline-1" 또는 { project, eventId } 참조.',
-              'Supported schemas: schemaVersion 1 (events[]), "error-to-test/profile-1", "flow-qa/suite-1", "flow-qa/report-1", "flow-qa/journey-report-1", "perf-median/report-1", "perf-median/budget-1", "webview-bridge-mock/timeline-1", or { project, eventId } reference.',
+              '지원 형식: schemaVersion 1 (events[]), "error-to-test/profile-1", "flow-qa/suite-1", "flow-qa/report-1", "flow-qa/journey-report-1", "perf-median/report-1", "perf-median/budget-1", "webview-bridge-mock/timeline-1", "a11y-gate/report-1", "a11y-gate/baseline-1" 또는 { project, eventId } 참조.',
+              'Supported schemas: schemaVersion 1 (events[]), "error-to-test/profile-1", "flow-qa/suite-1", "flow-qa/report-1", "flow-qa/journey-report-1", "perf-median/report-1", "perf-median/budget-1", "webview-bridge-mock/timeline-1", "a11y-gate/report-1", "a11y-gate/baseline-1", or { project, eventId } reference.',
             ),
           },
         ],
@@ -2190,6 +2850,12 @@ function getPairLabel(pairKind: PairCheckKind, locale: Locale): string {
         locale,
         'Perf Median 보고서 ↔ 예산 검사 (report.json + budget.json)',
         'Perf Median Report ↔ Budget Check (report.json + budget.json)',
+      );
+    case 'a11y-report+baseline':
+      return msg(
+        locale,
+        'A11y Gate 보고서 ↔ 기준선 비교 (report.json + baseline.json)',
+        'A11y Gate Report ↔ Baseline Check (report.json + baseline.json)',
       );
     case 'unsupported':
       return msg(locale, '지원되지 않는 계약 쌍 조합', 'Unsupported Contract Pair');
@@ -2627,14 +3293,159 @@ export function validateContractPair(
     };
   }
 
+  // 5. A11y Gate report-1 + baseline-1
+  if (kinds.has('a11y-gate/report-1') && kinds.has('a11y-gate/baseline-1')) {
+    const reportRaw = primary.contractKind === 'a11y-gate/report-1' ? primaryRaw : secondaryRaw;
+    const baselineRaw = primary.contractKind === 'a11y-gate/baseline-1' ? primaryRaw : secondaryRaw;
+
+    const parsedReport = parseJsonSafe(reportRaw, locale);
+    const parsedBaseline = parseJsonSafe(baselineRaw, locale);
+
+    let newViolationCount = 0;
+    let persistedCount = 0;
+    let waivedCount = 0;
+    let resolvedCount = 0;
+    let expiredWaiverCount = 0;
+
+    if (
+      parsedReport.ok &&
+      parsedBaseline.ok &&
+      Array.isArray(parsedReport.data.violations) &&
+      Array.isArray(parsedBaseline.data.entries)
+    ) {
+      const nowMs = Date.now();
+      const dedupedViolations: PlainObject[] = [];
+      const seenCurrent = new Set<string>();
+      for (const rawViolation of parsedReport.data.violations) {
+        if (!isPlainObject(rawViolation)) continue;
+        const fp = isNonEmptyString(rawViolation.fingerprint) ? rawViolation.fingerprint : '';
+        if (fp) {
+          if (seenCurrent.has(fp)) continue;
+          seenCurrent.add(fp);
+        }
+        dedupedViolations.push(rawViolation);
+      }
+
+      const allWaivers = Array.isArray(parsedBaseline.data.waivers)
+        ? parsedBaseline.data.waivers.filter(isPlainObject)
+        : [];
+      const activeWaivers: PlainObject[] = [];
+
+      allWaivers.forEach((waiver, idx) => {
+        if (isNonEmptyString(waiver.expiresAt)) {
+          const expiresMs = parseA11yExpirationMs(waiver.expiresAt);
+          if (expiresMs !== null && expiresMs < nowMs) {
+            expiredWaiverCount += 1;
+            const matchedHits = dedupedViolations.filter((v) => matchesA11yWaiver(v, waiver)).length;
+            const label = isNonEmptyString(waiver.id)
+              ? waiver.id
+              : isNonEmptyString(waiver.ruleId)
+                ? waiver.ruleId
+                : `#${idx}`;
+            pairErrors.push({
+              code: 'PAIR_A11Y_EXPIRED_WAIVER',
+              path: `a11y-baseline.json$.waivers[${idx}].expiresAt`,
+              message: msg(
+                locale,
+                `만료된 면제 "${label}" (만료일: ${waiver.expiresAt}, 일치 위반 ${matchedHits}건): 기준선 갱신 또는 접근성 수정이 필요합니다.`,
+                `Expired waiver "${label}" (expired ${waiver.expiresAt}, matched ${matchedHits} current violation${matchedHits === 1 ? '' : 's'}): remediate or renew before merging.`,
+              ),
+            });
+            return;
+          }
+        }
+        activeWaivers.push(waiver);
+      });
+
+      const baselineEntries = parsedBaseline.data.entries.filter(isPlainObject);
+      const baselineFingerprints = new Set<string>();
+      for (const entry of baselineEntries) {
+        if (isNonEmptyString(entry.fingerprint)) {
+          baselineFingerprints.add(entry.fingerprint);
+        }
+      }
+
+      dedupedViolations.forEach((violation, idx) => {
+        const fp = isNonEmptyString(violation.fingerprint) ? violation.fingerprint : `v-${idx}`;
+        const ruleId = isNonEmptyString(violation.ruleId) ? violation.ruleId : 'unknown-rule';
+        const impact = isNonEmptyString(violation.impact) ? violation.impact : 'unknown';
+        const route = isNonEmptyString(violation.route) ? violation.route : '/';
+        const theme = isNonEmptyString(violation.theme) ? violation.theme : '?';
+        const viewport = isNonEmptyString(violation.viewport) ? violation.viewport : '?';
+
+        const matchedWaiver = activeWaivers.find((w) => matchesA11yWaiver(violation, w));
+        if (matchedWaiver) {
+          waivedCount += 1;
+          const waiverTag = isNonEmptyString(matchedWaiver.id) ? matchedWaiver.id : ruleId;
+          matchedIds.push(`waived:${waiverTag}`);
+          return;
+        }
+        if (baselineFingerprints.has(fp)) {
+          persistedCount += 1;
+          matchedIds.push(`baseline:${fp}`);
+          return;
+        }
+        newViolationCount += 1;
+        pairErrors.push({
+          code: 'PAIR_A11Y_NEW_VIOLATION',
+          path: `a11y-report.json$.violations[${idx}]`,
+          message: msg(
+            locale,
+            `신규 접근성 위반 [${impact}] ${ruleId} (${route} · ${theme}/${viewport}, fingerprint: ${fp}) — 기준선과 활성 면제에 없습니다.`,
+            `New accessibility violation [${impact}] ${ruleId} (${route} · ${theme}/${viewport}, fingerprint: ${fp}) — not covered by baseline or active waivers.`,
+          ),
+        });
+      });
+
+      for (const entry of baselineEntries) {
+        if (isNonEmptyString(entry.fingerprint) && !seenCurrent.has(entry.fingerprint)) {
+          resolvedCount += 1;
+          matchedIds.push(`resolved:${entry.fingerprint}`);
+        }
+      }
+
+      if (matchedIds.length === 0 && pairErrors.length === 0) {
+        matchedIds.push(
+          msg(locale, '신규 위반 0건 · 만료 면제 0건', '0 new violations · 0 expired waivers'),
+        );
+      }
+    }
+
+    const valid = primary.valid && secondary.valid && pairErrors.length === 0;
+    return {
+      valid,
+      pairKind: 'a11y-report+baseline',
+      pairLabel: getPairLabel('a11y-report+baseline', locale),
+      summary: valid
+        ? msg(
+            locale,
+            `접근성 회귀 게이트 통과 (신규 0건 · 기존 ${persistedCount}건 · 면제 ${waivedCount}건 · 해결 ${resolvedCount}건).`,
+            `Accessibility regression gate passed (0 new, ${persistedCount} persisted, ${waivedCount} waived, ${resolvedCount} resolved).`,
+          )
+        : msg(
+            locale,
+            `접근성 회귀 게이트 실패 (신규 위반 ${newViolationCount}건 · 만료 면제 ${expiredWaiverCount}건 · 스키마 오류 ${primary.errors.length + secondary.errors.length}건).`,
+            `Accessibility regression gate failed (${newViolationCount} new violation${newViolationCount === 1 ? '' : 's'}, ${expiredWaiverCount} expired waiver${expiredWaiverCount === 1 ? '' : 's'}, ${primary.errors.length + secondary.errors.length} schema error${primary.errors.length + secondary.errors.length === 1 ? '' : 's'}).`,
+          ),
+      primary,
+      secondary,
+      matchedIds,
+      errors: pairErrors,
+      warnings: pairWarnings,
+      nextCommand: valid
+        ? 'npx -y @ihyeon/a11y-gate compare ./a11y-baseline.json ./a11y-report.json --format html --out ./a11y-diff.html'
+        : null,
+    };
+  }
+
   // Unsupported pair combination
   pairErrors.push({
     code: 'UNSUPPORTED_PAIR',
     path: '$',
     message: msg(
       locale,
-      '지원되는 쌍 조합은 (1) flow-qa/suite-1 + flow-qa/report-1, (2) Browser Error Log v1 + { project, eventId } 참조, (3) Browser Error Log v1 + error-to-test/profile-1, (4) perf-median/report-1 + perf-median/budget-1입니다.',
-      'Supported pairs are: (1) flow-qa/suite-1 + flow-qa/report-1, (2) Browser Error Log v1 + { project, eventId } reference, (3) Browser Error Log v1 + error-to-test/profile-1, or (4) perf-median/report-1 + perf-median/budget-1.',
+      '지원되는 쌍 조합은 (1) flow-qa/suite-1 + flow-qa/report-1, (2) Browser Error Log v1 + { project, eventId } 참조, (3) Browser Error Log v1 + error-to-test/profile-1, (4) perf-median/report-1 + perf-median/budget-1, (5) a11y-gate/report-1 + a11y-gate/baseline-1입니다.',
+      'Supported pairs are: (1) flow-qa/suite-1 + flow-qa/report-1, (2) Browser Error Log v1 + { project, eventId } reference, (3) Browser Error Log v1 + error-to-test/profile-1, (4) perf-median/report-1 + perf-median/budget-1, or (5) a11y-gate/report-1 + a11y-gate/baseline-1.',
     ),
   });
 
@@ -2785,6 +3596,113 @@ const SAMPLE_WEBVIEW_TIMELINE_JSON = JSON.stringify(
   2,
 );
 
+const SAMPLE_A11Y_REPORT_JSON = JSON.stringify(
+  {
+    schemaVersion: 'a11y-gate/report-1',
+    generatedAt: '2026-12-21T02:00:00.000Z',
+    toolVersion: '0.1.0',
+    origin: 'http://127.0.0.1:4173',
+    routes: ['/'],
+    themes: ['light', 'dark'],
+    viewports: [
+      { name: 'desktop', width: 1280, height: 800 },
+      { name: 'mobile', width: 390, height: 844 },
+    ],
+    tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    axeVersion: '4.14.1',
+    targets: [
+      {
+        route: '/',
+        url: 'http://127.0.0.1:4173/',
+        theme: 'light',
+        viewport: 'desktop',
+        width: 1280,
+        height: 800,
+        violationCount: 0,
+        passesCount: 38,
+        incompleteCount: 0,
+        durationMs: 210,
+      },
+      {
+        route: '/',
+        url: 'http://127.0.0.1:4173/',
+        theme: 'light',
+        viewport: 'mobile',
+        width: 390,
+        height: 844,
+        violationCount: 0,
+        passesCount: 38,
+        incompleteCount: 0,
+        durationMs: 195,
+      },
+      {
+        route: '/',
+        url: 'http://127.0.0.1:4173/',
+        theme: 'dark',
+        viewport: 'desktop',
+        width: 1280,
+        height: 800,
+        violationCount: 0,
+        passesCount: 38,
+        incompleteCount: 0,
+        durationMs: 205,
+      },
+      {
+        route: '/',
+        url: 'http://127.0.0.1:4173/',
+        theme: 'dark',
+        viewport: 'mobile',
+        width: 390,
+        height: 844,
+        violationCount: 0,
+        passesCount: 38,
+        incompleteCount: 0,
+        durationMs: 190,
+      },
+    ],
+    summary: {
+      totalTargets: 4,
+      totalViolations: 0,
+      byImpact: { critical: 0, serious: 0, moderate: 0, minor: 0, unknown: 0 },
+      byTheme: { light: 0, dark: 0 },
+    },
+    violations: [],
+  },
+  null,
+  2,
+);
+
+const SAMPLE_A11Y_BASELINE_JSON = JSON.stringify(
+  {
+    schemaVersion: 'a11y-gate/baseline-1',
+    generatedAt: '2026-12-20T09:00:00.000Z',
+    entries: [
+      {
+        fingerprint: 'a4f91c2e7b08d513',
+        route: '/legacy-banner',
+        theme: 'dark',
+        viewport: 'mobile',
+        ruleId: 'color-contrast',
+        impact: 'serious',
+        target: ['.promo-banner > .caption'],
+        reason: 'Tracked for Q1 design token migration',
+      },
+    ],
+    waivers: [
+      {
+        id: 'waiver-third-party-embed',
+        ruleId: 'frame-title',
+        route: '/checkout',
+        selector: 'iframe.payment-widget',
+        reason: 'Waiting for upstream PSP iframe title attribute release',
+        expiresAt: '2099-12-31',
+      },
+    ],
+  },
+  null,
+  2,
+);
+
 export const CONTRACT_PRESETS: readonly SamplePreset[] = [
   {
     id: 'bel-export',
@@ -2924,6 +3842,46 @@ export const CONTRACT_PRESETS: readonly SamplePreset[] = [
       en: 'webview-bridge-mock/timeline-1 sample capturing an iOS WKWebView payment request and native reply',
     },
     primaryJson: SAMPLE_WEBVIEW_TIMELINE_JSON,
+  },
+  {
+    id: 'a11y-report',
+    mode: 'single',
+    label: {
+      ko: 'A11y Gate report-1',
+      en: 'A11y Gate report-1',
+    },
+    description: {
+      ko: 'Light/Dark × Desktop/Mobile 4개 매트릭스에서 WCAG 2.0/2.1 A/AA 위반 0건을 통과한 a11y-gate/report-1 샘플',
+      en: 'Clean a11y-gate/report-1 sample passing WCAG 2.0/2.1 A/AA across 4 Light/Dark × Desktop/Mobile targets',
+    },
+    primaryJson: SAMPLE_A11Y_REPORT_JSON,
+  },
+  {
+    id: 'a11y-baseline',
+    mode: 'single',
+    label: {
+      ko: 'A11y Gate baseline-1',
+      en: 'A11y Gate baseline-1',
+    },
+    description: {
+      ko: '기존 위반 지문 항목과 만료 기한이 있는 활성 면제(waiver)가 포함된 a11y-gate/baseline-1 샘플',
+      en: 'a11y-gate/baseline-1 sample with a tracked baseline entry and an active expiring waiver',
+    },
+    primaryJson: SAMPLE_A11Y_BASELINE_JSON,
+  },
+  {
+    id: 'a11y-report-baseline-pair',
+    mode: 'pair',
+    label: {
+      ko: 'A11y report + baseline 쌍',
+      en: 'A11y report + baseline pair',
+    },
+    description: {
+      ko: 'a11y-gate/report-1과 a11y-gate/baseline-1을 대조해 신규 위반·만료 면제·해결 항목을 검사하는 쌍 샘플',
+      en: 'Cross-contract pair comparing a11y-gate/report-1 against a11y-gate/baseline-1 for new violations and expired waivers',
+    },
+    primaryJson: SAMPLE_A11Y_REPORT_JSON,
+    secondaryJson: SAMPLE_A11Y_BASELINE_JSON,
   },
   {
     id: 'invalid-sample',

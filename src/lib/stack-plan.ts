@@ -14,6 +14,7 @@ export interface StackOptions {
   useQaMcp?: boolean;
   usePerfMedian?: boolean;
   useWebviewBridgeMock?: boolean;
+  useA11yGate?: boolean;
   pm: PackageManager;
   locale: Locale;
 }
@@ -42,6 +43,7 @@ export function buildStackPlan(options: StackOptions): StackPlan {
     useQaMcp = false,
     usePerfMedian = false,
     useWebviewBridgeMock = false,
+    useA11yGate = false,
     pm,
     locale,
   } = options;
@@ -83,6 +85,9 @@ export function buildStackPlan(options: StackOptions): StackPlan {
   if (useWebviewBridgeMock) {
     devPkgs.push('@ihyeon/webview-bridge-mock');
   }
+  if (useA11yGate) {
+    devPkgs.push('@ihyeon/a11y-gate');
+  }
 
   const nodeBaseline =
     useDemoVideo && useFlowQa
@@ -91,7 +96,7 @@ export function buildStackPlan(options: StackOptions): StackPlan {
         ? 'Node 24.22.3 LTS (or ^22.13.0 / >=26.13.1)'
         : useFlowQa
           ? 'Node 24.22.3 LTS (or ^22.22.3 / ^24.8.0 / >=26.0.0)'
-          : useErrorToTest || useQaMcp || usePerfMedian || useWebviewBridgeMock
+          : useErrorToTest || useQaMcp || usePerfMedian || useWebviewBridgeMock || useA11yGate
             ? usePerfMedian
               ? 'Node 24.22.3 LTS (or ^22.19.0 / ^24.0.0 / >=26.0.0)'
               : 'Node 24.22.3 LTS (or ^22.13.0 / ^24.0.0 / >=26.0.0)'
@@ -263,6 +268,14 @@ ${runPrefix} perf-median compare ./perf-baseline.json ./perf-current.json --budg
       `// Mock iOS WKWebView, Android Interface & RN WebView with 0 runtime deps
 import { installPlaywrightBridge } from '@ihyeon/webview-bridge-mock/playwright';
 const bridge = await installPlaywrightBridge(page, { scenario: 'payment-success', safeArea: 'iphone-notch' });`,
+    );
+  }
+
+  if (useA11yGate) {
+    const a11yRunCmd = pm === 'npm' ? 'npx -y @ihyeon/a11y-gate' : 'pnpm exec a11y-gate';
+    wiringParts.push(
+      `# Gate WCAG 2.0/2.1 A/AA regressions across Light/Dark themes and Desktop/Mobile viewports
+${a11yRunCmd} scan --serve dist --themes light,dark --viewports desktop,mobile`,
     );
   }
 

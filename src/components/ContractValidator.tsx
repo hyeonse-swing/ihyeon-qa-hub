@@ -263,6 +263,89 @@ function buildMetaEntries(
       mono: true,
     });
   }
+  if (metadata.a11yOrigin) {
+    entries.push({
+      key: 'a11yOrigin',
+      label: labels.a11yOrigin,
+      value: metadata.a11yOrigin,
+      mono: true,
+    });
+  }
+  if (metadata.a11yRoutes && metadata.a11yRoutes.length > 0) {
+    entries.push({
+      key: 'a11yRoutes',
+      label: labels.a11yRoutes,
+      value: metadata.a11yRoutes.join(', '),
+      mono: true,
+    });
+  }
+  if (metadata.a11yThemes && metadata.a11yThemes.length > 0) {
+    entries.push({
+      key: 'a11yThemes',
+      label: labels.a11yThemes,
+      value: metadata.a11yThemes.join(', '),
+      mono: true,
+    });
+  }
+  if (metadata.a11yViewports && metadata.a11yViewports.length > 0) {
+    entries.push({
+      key: 'a11yViewports',
+      label: labels.a11yViewports,
+      value: metadata.a11yViewports.join(', '),
+      mono: true,
+    });
+  }
+  if (metadata.a11yAxeVersion) {
+    entries.push({
+      key: 'a11yAxeVersion',
+      label: labels.a11yAxeVersion,
+      value: metadata.a11yAxeVersion,
+      mono: true,
+    });
+  }
+  if (typeof metadata.a11yTotalTargets === 'number') {
+    entries.push({
+      key: 'a11yTotalTargets',
+      label: labels.a11yTotalTargets,
+      value: String(metadata.a11yTotalTargets),
+      mono: true,
+    });
+  }
+  if (typeof metadata.a11yViolationCount === 'number') {
+    const detail =
+      metadata.a11yCriticalCount || metadata.a11ySeriousCount
+        ? locale === 'ko'
+          ? `${metadata.a11yViolationCount}건 (critical ${metadata.a11yCriticalCount ?? 0} · serious ${metadata.a11ySeriousCount ?? 0})`
+          : `${metadata.a11yViolationCount} (${metadata.a11yCriticalCount ?? 0} critical · ${metadata.a11ySeriousCount ?? 0} serious)`
+        : String(metadata.a11yViolationCount);
+    entries.push({
+      key: 'a11yViolationCount',
+      label: labels.a11yViolationCount,
+      value: detail,
+      mono: true,
+    });
+  }
+  if (typeof metadata.a11yBaselineEntries === 'number') {
+    entries.push({
+      key: 'a11yBaselineEntries',
+      label: labels.a11yBaselineEntries,
+      value: String(metadata.a11yBaselineEntries),
+      mono: true,
+    });
+  }
+  if (typeof metadata.a11yWaiverCount === 'number') {
+    const waiverDetail = metadata.a11yExpiredWaiverCount
+      ? locale === 'ko'
+        ? `${metadata.a11yWaiverCount}건 (만료 ${metadata.a11yExpiredWaiverCount}건)`
+        : `${metadata.a11yWaiverCount} (${metadata.a11yExpiredWaiverCount} expired)`
+      : String(metadata.a11yWaiverCount);
+    entries.push({
+      key: 'a11yWaiverCount',
+      label: labels.a11yWaiverCount,
+      value: waiverDetail,
+      mono: true,
+    });
+  }
 
   return entries;
 }

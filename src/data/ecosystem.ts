@@ -8,6 +8,7 @@ export type PackageId =
   | 'flow-qa'
   | 'perf-median'
   | 'webview-bridge-mock'
+  | 'a11y-gate'
   | 'demo-video'
   | 'return-review-console'
   | 'qa-mcp';
@@ -315,7 +316,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'qa-mcp',
     name: '@ihyeon/qa-mcp',
     shortName: 'qa-mcp',
-    version: '0.2.0',
+    version: '0.3.0',
     stage: 'agent',
     runtime: { ko: '로컬 stdio MCP 서버 · Node 22/24/26', en: 'Local stdio MCP server · Node 22/24/26' },
     nodeRange: '^22.13.0 || ^24.0.0 || >=26.0.0',
@@ -326,29 +327,32 @@ export const PACKAGES: PackageInfo[] = [
       '@ihyeon/error-to-test (optional)',
       '@ihyeon/flow-qa (optional)',
       '@ihyeon/demo-video (optional)',
+      '@ihyeon/perf-median (optional)',
+      '@ihyeon/webview-bridge-mock (optional)',
+      '@ihyeon/a11y-gate (optional)',
     ],
     cliBin: 'qa-mcp',
     contract: {
-      ko: 'MCP 6종 도구 · qa://workspace/runs · 워크스페이스 realpath 샌드박스 · 선택 peer 지연 로드',
-      en: '6 MCP tools · qa://workspace/runs · workspace realpath sandbox · lazy optional peers',
+      ko: 'MCP 9종 도구(qa_check_a11y 포함) · 11종 스키마 · qa://workspace/runs · 선택 peer 7종 지연 로드',
+      en: '9 MCP tools (incl. qa_check_a11y) · 11 schemas · qa://workspace/runs · 7 lazy optional peers',
     },
     role: {
       ko: 'AI 에이전트용 MCP 서버',
       en: 'AI agent MCP server',
     },
     summary: {
-      ko: 'Claude Code, Codex, Antigravity 같은 AI 코딩 에이전트가 @ihyeon QA 도구 6종(계약 검증·오류 분석/추적·Flow 실행/비교·영상 리플레이)을 워크스페이스 샌드박스 안에서 표준 MCP stdio로 호출할 수 있게 합니다.',
-      en: 'Exposes six @ihyeon QA tools (contract validation, error analysis/trace, Flow QA run/compare and video replay) over local stdio MCP with strict workspace sandboxing and lazy optional peer resolution.',
+      ko: 'Claude Code, Codex, Antigravity 같은 AI 코딩 에이전트가 @ihyeon QA 도구 9종(11종 계약 검증·오류 분석/추적·Flow 실행/비교·영상 리플레이·성능·웹뷰·qa_check_a11y)을 워크스페이스 샌드박스 안에서 표준 MCP stdio로 호출할 수 있게 합니다.',
+      en: 'Exposes nine @ihyeon QA tools (11-schema contract validation, error analysis/trace, Flow QA run/compare, video replay, perf, WebView and qa_check_a11y) over local stdio MCP with strict workspace sandboxing and seven lazy optional peers.',
     },
     compatibilityNotes: {
-      ko: '런타임 의존성 2개(@modelcontextprotocol/sdk, zod)만 설치되며 내장 qa_validate_contract는 선택 peer 없이 즉시 동작합니다. 사람 검토 게이트를 보존하며 publint --strict, attw, pnpm@10 strict 격리 및 Ubuntu·macOS·Windows CI를 통과했습니다.',
-      en: 'Installs only two runtime deps (@modelcontextprotocol/sdk and zod); built-in qa_validate_contract works with zero optional peers. Preserves the human review gate and passes publint --strict, attw, strict isolated pnpm@10 and Ubuntu/macOS/Windows CI.',
+      ko: '런타임 의존성 2개(@modelcontextprotocol/sdk, zod)만 설치되며 내장 qa_validate_contract는 선택 peer 7종 없이 11종 스키마를 즉시 검증합니다. 사람 검토 게이트를 보존하며 publint --strict, attw, pnpm@10 strict 격리 및 Ubuntu·macOS·Windows CI를 통과했습니다.',
+      en: 'Installs only two runtime deps (@modelcontextprotocol/sdk and zod); built-in qa_validate_contract validates all 11 schemas with zero optional peers. Preserves the human review gate and passes publint --strict, attw, strict isolated pnpm@10 and Ubuntu/macOS/Windows CI.',
     },
     skillPath: null,
     npmUrl: 'https://www.npmjs.com/package/@ihyeon/qa-mcp',
     repoUrl: 'https://github.com/hyeonse-swing/qa-mcp',
     sampleCommand: 'npx -y @ihyeon/qa-mcp doctor --workspace .',
-    statusLabel: { ko: 'MCP 6종 도구', en: '6 MCP tools' },
+    statusLabel: { ko: 'MCP 9종 도구', en: '9 MCP tools' },
   },
   {
     id: 'perf-median',
@@ -417,6 +421,40 @@ export const PACKAGES: PackageInfo[] = [
     repoUrl: 'https://github.com/hyeonse-swing/webview-bridge-mock',
     sampleCommand: 'npm install -D @ihyeon/webview-bridge-mock',
     statusLabel: { ko: '0 deps · 3 서브패스', en: '0 deps · 3 subpaths' },
+  },
+  {
+    id: 'a11y-gate',
+    name: '@ihyeon/a11y-gate',
+    shortName: 'a11y-gate',
+    version: '0.1.0',
+    stage: 'verify',
+    runtime: { ko: 'Playwright · axe-core CLI · Node 22/24/26', en: 'Playwright · axe-core CLI · Node 22/24/26' },
+    nodeRange: '^22.13.0 || ^24.0.0 || >=26.0.0',
+    moduleFormat: 'ESM + CJS + d.ts + CLI (+ ./core)',
+    directDeps: ['playwright', 'axe-core'],
+    peerDeps: [],
+    cliBin: 'a11y-gate',
+    contract: {
+      ko: 'a11y-gate/report-1 · baseline-1 · Light/Dark·Desktop/Mobile · 만료 면제 게이트',
+      en: 'a11y-gate/report-1 · baseline-1 · Light/Dark & Desktop/Mobile · expiring waiver gate',
+    },
+    role: {
+      ko: 'WCAG 접근성 회귀 게이트',
+      en: 'WCAG accessibility regression gate',
+    },
+    summary: {
+      ko: '별도 SaaS 없이 Playwright와 axe-core로 Light/Dark 테마 및 Desktop/Mobile 뷰포트의 WCAG 2.0/2.1 A/AA 위반을 검사하고, 지문 기반 기준선(baseline-1)과 만료형 면제(waiver)로 신규 접근성 회귀를 차단합니다.',
+      en: 'Zero-SaaS WCAG 2.0/2.1 A/AA accessibility regression gate using Playwright and axe-core across Light/Dark themes and Desktop/Mobile viewports, blocking new regressions with fingerprinted baselines and expiring waivers.',
+    },
+    compatibilityNotes: {
+      ko: '비교·지문·리포트 렌더러는 런타임 의존성 0개 @ihyeon/a11y-gate/core 서브패스로 분리했습니다. 정적 빌드(--serve), URL(--url), 명령(--cmd)을 지원하며 ESM/CJS/.d.ts 이중 빌드로 단독 실행됩니다.',
+      en: 'Separates zero-dependency comparison, fingerprinting and report renderers under @ihyeon/a11y-gate/core. Supports local static builds (--serve), URLs (--url) and commands (--cmd) with dual ESM/CJS/.d.ts builds.',
+    },
+    skillPath: null,
+    npmUrl: 'https://www.npmjs.com/package/@ihyeon/a11y-gate',
+    repoUrl: 'https://github.com/hyeonse-swing/a11y-gate',
+    sampleCommand: 'npx -y @ihyeon/a11y-gate scan --serve dist --themes light,dark --viewports desktop,mobile',
+    statusLabel: { ko: 'WCAG 회귀 게이트', en: 'WCAG a11y gate' },
   },
 ];
 
@@ -494,7 +532,7 @@ export const PIPELINE_STAGES: PipelineStage[] = [
       ko: '브라우저·모바일과 크로스 환경 여정을 실행하고 분기 단계를 비교합니다',
       en: 'Run web, mobile and cross-environment journeys and compare exact step diffs',
     },
-    packages: ['flow-qa', 'perf-median', 'webview-bridge-mock'],
+    packages: ['flow-qa', 'perf-median', 'webview-bridge-mock', 'a11y-gate'],
     description: {
       ko: 'Flow QA는 검토된 스위트 해시와 명시적 assertion을 검사한 뒤 웹·모바일 대상이나 여러 환경을 오가는 journey(--record)를 실행합니다. 두 보고서에서 첫 분기 단계를 비교하고, Demo Video에 넘길 suite.json과 qa-report.json을 남깁니다.',
       en: 'Flow QA checks suite hashes and assertions before running web, mobile or cross-environment journeys (--record). It compares step-level diffs and saves suite.json and qa-report.json for optional MP4 replay.',
@@ -580,20 +618,21 @@ Exit:    0 = pass MP4 · 2 = fail MP4 · 1 = error`,
       ko: 'Claude·Codex·Antigravity가 워크스페이스 안에서 안전하게 QA 도구를 호출합니다',
       en: 'Let Claude, Codex and Antigravity invoke QA tools safely inside a workspace sandbox',
     },
-    packages: ['qa-mcp', 'error-to-test', 'flow-qa', 'demo-video'],
+    packages: ['qa-mcp', 'error-to-test', 'flow-qa', 'demo-video', 'perf-median', 'webview-bridge-mock', 'a11y-gate'],
     description: {
-      ko: '@ihyeon/qa-mcp는 셸 인자 조합이나 OS별 쿼팅 없이 6종 MCP 도구와 qa://workspace/runs 리소스를 stdio로 제공합니다. 선택 peer가 없으면 정확한 설치 명령을 반환하며, 모든 입출력 경로를 --workspace realpath 안으로 제한합니다.',
-      en: '@ihyeon/qa-mcp exposes six typed MCP tools and the qa://workspace/runs resource over stdio without brittle shell quoting. Missing optional peers return exact install commands, and every path stays locked inside --workspace.',
+      ko: '@ihyeon/qa-mcp는 셸 인자 조합이나 OS별 쿼팅 없이 9종 MCP 도구(qa_check_a11y 포함), 11종 스키마 검증과 qa://workspace/runs 리소스를 stdio로 제공합니다. 선택 peer 7종 중 없는 패키지는 정확한 설치 명령을 반환하며, 모든 입출력 경로를 --workspace realpath 안으로 제한합니다.',
+      en: '@ihyeon/qa-mcp exposes nine typed MCP tools (including qa_check_a11y), 11-schema validation and the qa://workspace/runs resource over stdio without brittle shell quoting. Missing optional peers return exact install commands, and every path stays locked inside --workspace.',
     },
-    handoffKey: 'stdio MCP · 6 tools + qa://workspace/runs (realpath sandbox)',
+    handoffKey: 'stdio MCP · 9 tools + 11 schemas + qa://workspace/runs (realpath sandbox)',
     inputLabel: { ko: 'MCP 클라이언트 요청 · --workspace 경계', en: 'MCP client tool call · --workspace root' },
-    outputLabel: { ko: '구조화 JSON 결과 · 검토/비교/리플레이 출력', en: 'Structured JSON tool output · Diff & replay results' },
+    outputLabel: { ko: '구조화 JSON 결과 · 검토/비교/리플레이/A11y 출력', en: 'Structured JSON tool output · Diff, replay & a11y results' },
     command: 'npx -y @ihyeon/qa-mcp init-config --client codex --workspace .',
     artifactTitle: 'qa-mcp · exposed tools & safety guards',
-    artifactCode: `Tools:    qa_validate_contract (0 peers)
+    artifactCode: `Tools:    qa_validate_contract (11 schemas, 0 peers)
           qa_analyze_errors · qa_trace_error
           qa_run_flow (dryRun/rerun) · qa_compare_runs
-          qa_record_replay (mp4 / webm)
+          qa_record_replay · qa_measure_perf
+          qa_inspect_webview · qa_check_a11y
 Resource: qa://workspace/runs (read-only)
 Guards:   realpath sandbox · safeChildEnv · review gate`,
     gateNote: {
@@ -678,10 +717,10 @@ export const CONTRACT_RULES: ContractRule[] = [
       ko: '워크스페이스 샌드박스 MCP 브리지',
       en: 'Workspace-sandboxed MCP bridge',
     },
-    packages: 'qa-mcp 0.2.0 · error-to-test 0.5.23 · flow-qa 0.16.0 · demo-video 0.5.0 · perf-median 0.1.2',
+    packages: 'qa-mcp 0.3.0 · error-to-test 0.5.23 · flow-qa 0.16.0 · demo-video 0.5.0 · perf-median 0.1.2 · a11y-gate 0.1.0',
     summary: {
-      ko: 'AI 코딩 에이전트가 8종 QA 도구(오류·흐름·영상·성능·웹뷰 타임라인)와 저장 실행 목록을 표준 MCP stdio로 호출할 때 --workspace 바깥 경로와 심볼릭 링크 탈출을 차단하고, 선택 peer 패키지는 설치된 것만 지연 로드합니다.',
-      en: 'Exposes eight QA tools (errors, flows, replay, performance, WebView timeline) and saved run discovery over stdio MCP while blocking paths and symlinks outside --workspace and loading optional @ihyeon peers lazily.',
+      ko: 'AI 코딩 에이전트가 9종 QA 도구(11종 계약·오류·흐름·영상·성능·웹뷰·qa_check_a11y)와 저장 실행 목록을 표준 MCP stdio로 호출할 때 --workspace 바깥 경로와 심볼릭 링크 탈출을 차단하고, 선택 peer 7종 중 설치된 것만 지연 로드합니다.',
+      en: 'Exposes nine QA tools (11 schemas, errors, flows, replay, performance, WebView and qa_check_a11y) and saved run discovery over stdio MCP while blocking paths and symlinks outside --workspace and loading the seven optional @ihyeon peers lazily.',
     },
     guarantee: {
       ko: '자식 프로세스 환경변수에서 토큰·시크릿을 제거하며, error-to-test 사람 검토 게이트를 우회하지 않습니다.',
@@ -692,19 +731,19 @@ export const CONTRACT_RULES: ContractRule[] = [
   {
     id: 'perf-and-webview',
     title: {
-      ko: '성능 중앙값 지문 · 웹뷰 타임라인 · MV3 레코더',
-      en: 'Performance median fingerprint, WebView timeline & MV3 recorder',
+      ko: '성능 중앙값 · 웹뷰 타임라인 · WCAG A11y 기준선',
+      en: 'Performance median, WebView timeline & WCAG a11y baseline',
     },
-    packages: 'perf-median 0.1.2 · webview-bridge-mock 0.1.2 · flow-qa 0.16.0',
+    packages: 'perf-median 0.1.2 · webview-bridge-mock 0.1.2 · a11y-gate 0.1.0 · flow-qa 0.16.0',
     summary: {
-      ko: 'perf-median은 N회 반복 측정의 중앙값·IQR과 SHA-256 환경 지문을 perf-median/report-1에 남기고, webview-bridge-mock은 3종 네이티브 브리지 호출을 timeline-1으로 기록합니다. Chrome·Firefox MV3 확장(qa-devtools-extension)은 브라우저 클릭과 오류를 바로 flow-qa/suite-1과 browser-error-log/v1 JSON으로 내보냅니다.',
-      en: 'perf-median saves N-run medians, IQR and SHA-256 environment fingerprints in perf-median/report-1, webview-bridge-mock logs three native bridge adapters in timeline-1, and the Chrome & Firefox MV3 extension exports browser actions and errors directly as flow-qa/suite-1 and browser-error-log/v1 JSON.',
+      ko: 'perf-median은 N회 중앙값·IQR과 SHA-256 환경 지문을 perf-median/report-1에 남기고, webview-bridge-mock은 3종 네이티브 브리지 호출을 timeline-1으로 기록하며, a11y-gate는 Light/Dark·Desktop/Mobile WCAG 2.0/2.1 A/AA 검사와 만료형 waiver 기준선을 a11y-gate/report-1·baseline-1으로 관리합니다.',
+      en: 'perf-median saves N-run medians, IQR and SHA-256 environment fingerprints in perf-median/report-1, webview-bridge-mock logs three native bridge adapters in timeline-1, and a11y-gate enforces Light/Dark & Desktop/Mobile WCAG 2.0/2.1 A/AA gates with expiring waivers via a11y-gate/report-1 and baseline-1.',
     },
     guarantee: {
-      ko: '성능 비교 시 환경 불일치를 경고하고, 웹뷰 모킹은 destroy()로 전역을 복원하며, MV3 확장은 <all_urls> 없이 활성 탭에만 로컬 주입됩니다.',
-      en: 'Warns on environment mismatches in perf diffs, restores globals cleanly on WebView mock destroy(), and injects the MV3 extension on demand without <all_urls>.',
+      ko: '성능 비교 시 환경 불일치를 경고하고, 웹뷰 모킹은 destroy()로 전역을 복원하며, a11y-gate는 신규 위반과 만료된 waiver를 종료 코드 1로 차단합니다.',
+      en: 'Warns on environment mismatches in perf diffs, restores globals cleanly on WebView mock destroy(), and exits 1 on new WCAG violations or expired waivers.',
     },
-    snippet: 'npx -y @ihyeon/perf-median compare base.json cur.json --budget budget.json --format html',
+    snippet: 'npx -y @ihyeon/a11y-gate scan --serve dist --themes light,dark --viewports desktop,mobile',
   },
 ];
 
@@ -798,9 +837,9 @@ export const UI_COPY = {
       walkthrough: '통합 검증',
     },
     hero: {
-      title: '브라우저 오류에서 회귀·성능·웹뷰·MCP 자동화까지',
+      title: '브라우저 오류에서 회귀·성능·웹뷰·접근성·MCP 자동화까지',
       subtitle:
-        '열 개의 @ihyeon npm 패키지와 Chrome MV3 DevTools 확장은 각각 독립적으로 동작하며, 원할 때 공유 JSON 계약으로 오류 수집·회귀 검증·성능 게이트·웹뷰 모킹·영상 리플레이·AI MCP까지 이어집니다.',
+        '열한 개의 @ihyeon npm 패키지와 Chrome·Firefox MV3 DevTools 확장은 각각 독립적으로 동작하며, 원할 때 공유 JSON 계약으로 오류 수집·회귀 검증·성능 게이트·웹뷰 모킹·WCAG 접근성 게이트·영상 리플레이·AI MCP까지 이어집니다.',
       cta: '호환 구성 만들기',
     },
     stage: {
@@ -815,7 +854,7 @@ export const UI_COPY = {
     builder: {
       heading: '단독 사용 또는 필요한 단계만 조합하기',
       intro:
-        '열 개 패키지 모두 단독으로 동작합니다. 필요한 도구만 켜고 끄면 독립 실행이나 선택적 연계에 맞는 버전, Node.js 기준, 시스템 요구 사항과 설치 명령을 계산합니다.',
+        '열한 개 패키지 모두 단독으로 동작합니다. 필요한 도구만 켜고 끄면 독립 실행이나 선택적 연계에 맞는 버전, Node.js 기준, 시스템 요구 사항과 설치 명령을 계산합니다.',
       frameworkLabel: '오류 수집 SDK 환경',
       frameworkOptions: {
         none: '사용 안 함 (QA · 녹화 도구만 단독 사용)',
@@ -833,9 +872,10 @@ export const UI_COPY = {
         flowQa: 'Flow QA · 로컬 브라우저·모바일·여정 실행 (단독 가능)',
         demoVideo: 'Demo Video · 자막 MP4 녹화 및 QA 리플레이 (PR·URL 단독 가능)',
         returnConsole: 'Return Desk · 통합 CI 참조 콘솔 (단독 가능)',
-        qaMcp: 'QA MCP · AI 에이전트용 stdio MCP 서버 (Claude·Codex·Antigravity)',
+        qaMcp: 'QA MCP · AI 에이전트용 stdio MCP 서버 (9종 도구 · 7종 선택 peer)',
         perfMedian: 'Perf Median · N회 Lighthouse 중앙값·전송량 회귀 게이트 (단독 가능)',
         webviewBridgeMock: 'WebView Bridge Mock · 0 deps iOS/Android/RN 브리지 모킹 & 인스펙터',
+        a11yGate: 'A11y Gate · Light/Dark·Desktop/Mobile WCAG 2.0/2.1 접근성 회귀 게이트 (단독 가능)',
       },
       pmLabel: '패키지 매니저',
       compatSummary: '호환성 점검 결과',
@@ -849,15 +889,15 @@ export const UI_COPY = {
       emptySelection: '최소 한 개 이상의 패키지를 선택해 주세요.',
     },
     matrix: {
-      heading: '열 개 npm 패키지 호환성 매트릭스',
+      heading: '열한 개 npm 패키지 호환성 매트릭스',
       intro:
         '각 패키지의 최신 공개 버전, 런타임 요구 사항과 공유 계약을 한 표에서 확인합니다. 행을 선택하면 의존 관계와 CLI, 내장 스킬 경로가 열립니다.',
       filterLabel: '단계 필터',
       filters: {
-        all: '전체 10종',
+        all: '전체 11종',
         capture: '수집 (3)',
         triage: '후보 생성 (1)',
-        verify: '실행 · 성능 · 웹뷰 (3)',
+        verify: '실행 · 성능 · 웹뷰 · A11y (4)',
         replay: 'MP4 리플레이 (1)',
         reference: '통합 검증 (1)',
         agent: 'AI MCP (1)',
@@ -885,26 +925,26 @@ export const UI_COPY = {
     contracts: {
       heading: '패키지 버전이 달라도 이어지는 여섯 가지 호환 계약',
       intro:
-        '열 개 패키지와 Chrome MV3 확장이 독립적으로 업데이트되어도 전체 QA·성능·웹뷰·영상·MCP 루프가 깨지지 않도록 JSON 계약과 해시·지문 검증을 고정했습니다.',
+        '열한 개 패키지와 Chrome·Firefox MV3 확장이 독립적으로 업데이트되어도 전체 QA·성능·웹뷰·접근성·영상·MCP 루프가 깨지지 않도록 JSON 계약과 해시·지문 검증을 고정했습니다.',
     },
     validator: {
       heading: '로컬 JSON 계약 검증기',
       intro:
-        '@ihyeon 패키지 간 주고받는 8종 JSON 아티팩트(오류 내보내기, 프로필, 스위트, 실행·여정 보고서, Perf Median 보고서·예산, WebView 브리지 타임라인)와 4종 교차 계약 쌍을 즉시 점검합니다.',
+        '@ihyeon 패키지 간 주고받는 11종 JSON 스키마(오류 내보내기·참조, 프로필, 스위트, 실행·여정 보고서, Perf Median 보고서·예산, WebView 브리지 타임라인, A11y Gate 보고서·기준선)와 5종 교차 계약 쌍을 즉시 점검합니다.',
       privacyBadge: '브라우저 내에서만 검사되며 외부로 전송되지 않습니다',
       presetsLabel: '합성 샘플 프리셋',
       clearButton: '초기화',
-      pairToggleLabel: '쌍 · 교차 계약 검사 (suite + report / errors + ref / perf report + budget)',
+      pairToggleLabel: '쌍 · 교차 계약 검사 (suite + report / errors + ref / perf + budget / a11y report + baseline)',
       dropzoneTitle: '.json 파일 1~2개를 여기에 놓거나 선택하세요',
       dropzoneHint: '2개 파일을 한 번에 놓으면 자동으로 쌍 검사 모드로 전환됩니다.',
       chooseFiles: 'JSON 파일 선택',
       primaryLabel: '기본 JSON 아티팩트',
       primaryPlaceholder: '여기에 @ihyeon JSON을 붙여넣거나 위 샘플을 선택하세요...',
-      secondaryLabel: '보조 JSON (qa-report.json · { project, eventId } 참조 · profile.json · budget.json)',
+      secondaryLabel: '보조 JSON (qa-report.json · { project, eventId } 참조 · profile.json · budget.json · a11y-baseline.json)',
       secondaryPlaceholder: '교차 검사할 두 번째 JSON을 붙여넣으세요...',
       emptyTitle: '검사할 JSON을 입력하거나 샘플을 선택하세요',
       emptyDescription:
-        '지원 계약: Browser Error Log v1, Error to Test profile-1, Flow QA suite-1 / report-1 / journey-report-1, Perf Median report-1 / budget-1, WebView Bridge timeline-1, { project, eventId } 참조.',
+        '지원 계약: Browser Error Log v1, Error to Test profile-1, Flow QA suite-1 / report-1 / journey-report-1, Perf Median report-1 / budget-1, WebView Bridge timeline-1, A11y Gate report-1 / baseline-1, { project, eventId } 참조.',
       statusPass: '통과',
       statusFail: '실패',
       statusPairPass: '교차 검사 통과',
@@ -946,6 +986,15 @@ export const UI_COPY = {
         adapters: '브리지 어댑터',
         activeScenario: '활성 시나리오',
         evictedCount: '제거된 항목 수',
+        a11yOrigin: '검사 Origin',
+        a11yRoutes: '검사 경로',
+        a11yThemes: '검사 테마',
+        a11yViewports: '검사 뷰포트',
+        a11yAxeVersion: 'axe-core 버전',
+        a11yTotalTargets: '스캔 매트릭스 수',
+        a11yViolationCount: '위반 건수',
+        a11yBaselineEntries: '기준선 항목 수',
+        a11yWaiverCount: '면제(Waiver) 수',
       },
     },
     walkthrough: {
@@ -977,9 +1026,9 @@ export const UI_COPY = {
       walkthrough: 'CI loop',
     },
     hero: {
-      title: 'One compatible loop from browser error to QA, perf, WebView & MCP',
+      title: 'One compatible loop from browser error to QA, perf, WebView, a11y & MCP',
       subtitle:
-        'Each of the ten @ihyeon npm packages and the Chrome MV3 DevTools extension works independently on its own, and connects through shared JSON contracts for capture, triage, regression, performance, WebView mocking, MP4 replay and stdio MCP.',
+        'Each of the eleven @ihyeon npm packages and the Chrome & Firefox MV3 DevTools extension works independently on its own, and connects through shared JSON contracts for capture, triage, regression, performance, WebView mocking, WCAG a11y gating, MP4 replay and stdio MCP.',
       cta: 'Build compatible stack',
     },
     stage: {
@@ -994,7 +1043,7 @@ export const UI_COPY = {
     builder: {
       heading: 'Use any package standalone, or combine only what you need',
       intro:
-        'All ten packages run independently with no lock-in. Toggle individual tools to calculate compatible versions, Node.js baselines, system binaries, install commands and standalone or linked setup.',
+        'All eleven packages run independently with no lock-in. Toggle individual tools to calculate compatible versions, Node.js baselines, system binaries, install commands and standalone or linked setup.',
       frameworkLabel: 'Browser error SDK setup',
       frameworkOptions: {
         none: 'None (use QA or recording tools standalone)',
@@ -1012,9 +1061,10 @@ export const UI_COPY = {
         flowQa: 'Flow QA · Local web, mobile & journey runner (works standalone)',
         demoVideo: 'Demo Video · Captioned MP4 recorder & QA replay (works on PRs/URLs alone)',
         returnConsole: 'Return Desk · End-to-end CI reference (works standalone)',
-        qaMcp: 'QA MCP · Local stdio MCP server for Claude, Codex & Antigravity (0 required peers)',
+        qaMcp: 'QA MCP · Local stdio MCP server for Claude, Codex & Antigravity (9 tools · 7 optional peers)',
         perfMedian: 'Perf Median · N-run Lighthouse median & asset transfer regression gate',
         webviewBridgeMock: 'WebView Bridge Mock · 0-dep iOS/Android/RN bridge mock & Dev Inspector',
+        a11yGate: 'A11y Gate · Light/Dark & Desktop/Mobile WCAG 2.0/2.1 accessibility regression gate',
       },
       pmLabel: 'Package manager',
       compatSummary: 'Compatibility check',
@@ -1028,15 +1078,15 @@ export const UI_COPY = {
       emptySelection: 'Select at least one package to generate a setup.',
     },
     matrix: {
-      heading: 'Ten-package compatibility matrix',
+      heading: 'Eleven-package compatibility matrix',
       intro:
         'Inspect current npm versions, runtime baselines and shared contracts in one table. Select any row to inspect dependencies, CLI binaries and bundled skill paths.',
       filterLabel: 'Stage filter',
       filters: {
-        all: 'All 10 packages',
+        all: 'All 11 packages',
         capture: 'Capture (3)',
         triage: 'Triage (1)',
-        verify: 'Verify · Perf · WebView (3)',
+        verify: 'Verify · Perf · WebView · A11y (4)',
         replay: 'MP4 replay (1)',
         reference: 'Reference (1)',
         agent: 'AI MCP (1)',
@@ -1064,26 +1114,26 @@ export const UI_COPY = {
     contracts: {
       heading: 'Six contracts that keep independent releases compatible',
       intro:
-        'All ten packages and the Chrome MV3 extension release on their own cadence while staying interoperable through versioned event, review, step-diff, replay, MCP, performance median and WebView timeline contracts.',
+        'All eleven packages and the Chrome & Firefox MV3 extension release on their own cadence while staying interoperable through versioned event, review, step-diff, replay, MCP, performance median, WebView timeline and WCAG a11y baseline contracts.',
     },
     validator: {
       heading: 'Local JSON Contract Validator',
       intro:
-        'Auto-detect and validate all eight @ihyeon JSON contracts—Browser Error Log exports, Error to Test profiles, Flow QA suites/reports/journeys, Perf Median reports/budgets and WebView bridge timelines—plus four cross-contract pairs.',
+        'Auto-detect and validate all eleven @ihyeon JSON schemas—Browser Error Log exports & refs, Error to Test profiles, Flow QA suites/reports/journeys, Perf Median reports/budgets, WebView bridge timelines and A11y Gate reports/baselines—plus five cross-contract pairs.',
       privacyBadge: '100% local in browser — nothing is uploaded',
       presetsLabel: 'Synthetic sample presets',
       clearButton: 'Clear',
-      pairToggleLabel: 'Pair / Cross-Contract Check (suite + report / errors + ref / perf report + budget)',
+      pairToggleLabel: 'Pair / Cross-Contract Check (suite + report / errors + ref / perf + budget / a11y report + baseline)',
       dropzoneTitle: 'Drop 1–2 .json files here or browse locally',
       dropzoneHint: 'Dropping 2 files at once automatically enables Pair Check.',
       chooseFiles: 'Choose JSON file(s)',
       primaryLabel: 'Primary JSON artifact',
       primaryPlaceholder: 'Paste any @ihyeon JSON artifact here or pick a sample above...',
-      secondaryLabel: 'Secondary JSON (qa-report.json · { project, eventId } ref · profile.json · budget.json)',
+      secondaryLabel: 'Secondary JSON (qa-report.json · { project, eventId } ref · profile.json · budget.json · a11y-baseline.json)',
       secondaryPlaceholder: 'Paste the companion JSON artifact for cross-contract verification...',
       emptyTitle: 'Paste JSON, drop files or pick a preset',
       emptyDescription:
-        'Supports Browser Error Log v1, Error to Test profile-1, Flow QA suite-1 / report-1 / journey-report-1, Perf Median report-1 / budget-1, WebView Bridge timeline-1, and { project, eventId } references.',
+        'Supports Browser Error Log v1, Error to Test profile-1, Flow QA suite-1 / report-1 / journey-report-1, Perf Median report-1 / budget-1, WebView Bridge timeline-1, A11y Gate report-1 / baseline-1, and { project, eventId } references.',
       statusPass: 'PASS',
       statusFail: 'FAIL',
       statusPairPass: 'PAIR PASS',
@@ -1125,6 +1175,15 @@ export const UI_COPY = {
         adapters: 'Bridge adapters',
         activeScenario: 'Active scenario',
         evictedCount: 'Evicted entries',
+        a11yOrigin: 'Scanned origin',
+        a11yRoutes: 'Routes',
+        a11yThemes: 'Themes',
+        a11yViewports: 'Viewports',
+        a11yAxeVersion: 'axe-core version',
+        a11yTotalTargets: 'Scan targets',
+        a11yViolationCount: 'Violations',
+        a11yBaselineEntries: 'Baseline entries',
+        a11yWaiverCount: 'Waivers',
       },
     },
     walkthrough: {

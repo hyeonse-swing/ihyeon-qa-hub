@@ -195,7 +195,7 @@ async function startSyntheticTargetServer() {
 <body>
   <main>
     <h1>Canary Checkout</h1>
-    <p>Synthetic 7-package canary verification target.</p>
+    <p>Synthetic 11-package canary verification target.</p>
     <button type="button" id="confirm-btn">Confirm order</button>
     <div role="status" id="order-status">Ready to submit</div>
   </main>
@@ -547,7 +547,7 @@ async function runStep2Ett(rootDir, artifactsDir, belResult) {
   const profilePath = join(artifactsDir, 'canary-profile.json');
   const profile = {
     schemaVersion: 'error-to-test/profile-1',
-    name: '7-package canary profile',
+    name: '11-package canary profile',
     scenarios: [
       {
         id: 'canary-checkout-recovery',
@@ -1426,6 +1426,106 @@ async function runStep8Mcp(rootDir, belResult, flowResult) {
   };
 }
 
+async function runStep9A11y(rootDir, artifactsDir, targetUrl) {
+  const dir = await setupConsumer(rootDir, 'consumer-a11y', ['@ihyeon/a11y-gate@latest']);
+  const pkg = await readInstalledPackageJson(dir, '@ihyeon/a11y-gate');
+  const a11yBin = await resolvePackageBinScript(dir, '@ihyeon/a11y-gate', 'a11y-gate');
+
+  const versionRes = await runNodeBin(a11yBin, ['--version'], { cwd: dir });
+  assert.equal(versionRes.stdout.trim(), pkg.version, 'a11y-gate --version must match package.json');
+
+  // Verify CJS + ESM for . and ./core
+  await runCmd(
+    process.execPath,
+    [
+      '-e',
+      `
+      const assert = require('node:assert/strict');
+      const root = require('@ihyeon/a11y-gate');
+      const core = require('@ihyeon/a11y-gate/core');
+      assert.equal(typeof root.auditUrl, 'function');
+      assert.equal(typeof root.runDoctor, 'function');
+      assert.equal(typeof core.compareReports, 'function');
+      assert.equal(typeof core.fingerprintViolation, 'function');
+      `,
+    ],
+    { cwd: dir },
+  );
+  await runCmd(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+      import assert from 'node:assert/strict';
+      import { auditUrl, runDoctor } from '@ihyeon/a11y-gate';
+      import { compareReports, fingerprintViolation } from '@ihyeon/a11y-gate/core';
+      assert.equal(typeof auditUrl, 'function');
+      assert.equal(typeof runDoctor, 'function');
+      assert.equal(typeof compareReports, 'function');
+      assert.equal(typeof fingerprintViolation, 'function');
+      `,
+    ],
+    { cwd: dir },
+  );
+
+  const doctorRes = await runNodeBin(a11yBin, ['doctor', '--json'], { cwd: dir });
+  const doctor = JSON.parse(doctorRes.stdout);
+  assert.equal(doctor.ok, true, `Expected a11y-gate doctor to pass: ${doctorRes.stdout}`);
+  assert.equal(doctor.playwright?.ok, true, 'Expected a11y-gate doctor playwright.ok === true');
+  assert.equal(doctor.chromium?.ok, true, 'Expected a11y-gate doctor chromium.ok === true');
+  assert.equal(doctor.axeCore?.ok, true, 'Expected a11y-gate doctor axeCore.ok === true');
+
+  const a11yReportPath = join(artifactsDir, 'a11y-report.json');
+  await runNodeBin(
+    a11yBin,
+    [
+      'scan',
+      '--url',
+      `${targetUrl}/checkout`,
+      '--themes',
+      'light,dark',
+      '--viewports',
+      'desktop,mobile',
+      '--out',
+      a11yReportPath,
+    ],
+    { cwd: dir },
+  );
+
+  const report = JSON.parse(await readFile(a11yReportPath, 'utf8'));
+  assert.equal(report.schemaVersion, 'a11y-gate/report-1');
+  assert.equal(
+    report.summary?.totalViolations,
+    0,
+    `Expected 0 WCAG violations on synthetic checkout page, got: ${JSON.stringify(report.violations)}`,
+  );
+  assert.equal(
+    Array.isArray(report.violations) ? report.violations.length : -1,
+    0,
+    'Expected report.violations to be an empty array',
+  );
+  assert.equal(
+    Array.isArray(report.targets) ? report.targets.length : -1,
+    4,
+    'Expected 4 scan targets (2 themes x 2 viewports)',
+  );
+
+  log(`Step 9 passed: a11y-gate scanned ${report.targets.length} targets with 0 violations (axe-core ${report.axeVersion})`);
+  return {
+    version: pkg.version,
+    totalTargets: report.targets.length,
+    totalViolations: report.summary.totalViolations,
+    axeVersion: report.axeVersion,
+    checks: {
+      cliVersionMatches: true,
+      esmAndCjsDotAndCore: true,
+      doctorPassed: true,
+      liveScanZeroViolations: true,
+    },
+  };
+}
+
 async function main() {
   const startedAt = new Date().toISOString();
   const rootDir = await mkdtemp(join(tmpdir(), 'ihyeon-canary-e2e-'));
@@ -1446,6 +1546,7 @@ async function main() {
     const webview = await runStep6Webview(rootDir, flow, syntheticServer.url);
     const perf = await runStep7Perf(rootDir, artifactsDir, syntheticServer.url, webview.chromiumExecutablePath);
     const mcp = await runStep8Mcp(rootDir, bel, flow);
+    const a11y = await runStep9A11y(rootDir, artifactsDir, syntheticServer.url);
 
     const summary = {
       status: 'passed',
@@ -1462,6 +1563,7 @@ async function main() {
         '@ihyeon/webview-bridge-mock': webview.version,
         '@ihyeon/perf-median': perf.version,
         '@ihyeon/qa-mcp': mcp.version,
+        '@ihyeon/a11y-gate': a11y.version,
       },
       chain: {
         project: bel.project,
@@ -1488,6 +1590,11 @@ async function main() {
           toolCount: mcp.toolCount,
           discoveredRuns: mcp.discoveredRuns,
         },
+        a11yGate: {
+          totalTargets: a11y.totalTargets,
+          totalViolations: a11y.totalViolations,
+          axeVersion: a11y.axeVersion,
+        },
       },
       isolationAndIntegrity: {
         consumerBel: bel.checks,
@@ -1498,6 +1605,7 @@ async function main() {
         consumerWebview: webview.checks,
         consumerPerf: perf.checks,
         consumerMcp: mcp.checks,
+        consumerA11y: a11y.checks,
       },
     };
 

@@ -12,6 +12,7 @@ const IS_WINDOWS = process.platform === 'win32';
 const PNPM_CMD = 'pnpm';
 
 const DIRECT_PACKAGES = [
+  '@ihyeon/a11y-gate@latest',
   '@ihyeon/browser-error-log-protocol@latest',
   '@ihyeon/browser-error-log@latest',
   '@ihyeon/browser-error-log-react@latest',
@@ -27,6 +28,7 @@ const DIRECT_PACKAGES = [
 ];
 
 const EXPECTED_TOP_LEVEL = [
+  '@ihyeon/a11y-gate',
   '@ihyeon/browser-error-log',
   '@ihyeon/browser-error-log-protocol',
   '@ihyeon/browser-error-log-react',
@@ -139,7 +141,7 @@ async function main() {
       'utf8',
     );
 
-    log(`Installing all 10 @ihyeon packages with pnpm (strict isolated, no hoisting)`);
+    log(`Installing all 11 @ihyeon packages with pnpm (strict isolated, no hoisting)`);
     await runPnpm(['add', ...DIRECT_PACKAGES], { cwd: consumerDir });
 
     const topLevel = await listTopLevelPackages(consumerDir);
@@ -154,7 +156,7 @@ async function main() {
       versions[pkgName] = await readInstalledVersion(consumerDir, pkgName);
     }
 
-    log('Verifying CJS require() for all 10 packages + subpaths');
+    log('Verifying CJS require() for all 11 packages + subpaths');
     await runCmd(
       process.execPath,
       [
@@ -175,6 +177,8 @@ async function main() {
         const wbm = require('@ihyeon/webview-bridge-mock');
         const wbmPw = require('@ihyeon/webview-bridge-mock/playwright');
         const wbmInsp = require('@ihyeon/webview-bridge-mock/inspector');
+        const a11yGate = require('@ihyeon/a11y-gate');
+        const a11yCore = require('@ihyeon/a11y-gate/core');
 
         assert.equal(typeof protocol.validateEventBatch, 'function');
         assert.equal(typeof protocol.isEventType, 'function');
@@ -197,12 +201,16 @@ async function main() {
         assert.equal(typeof wbm.createBridgeMock, 'function');
         assert.equal(typeof wbmPw.installPlaywrightBridge, 'function');
         assert.equal(typeof wbmInsp.mountBridgeInspector, 'function');
+        assert.equal(typeof a11yGate.auditUrl, 'function');
+        assert.equal(typeof a11yGate.runDoctor, 'function');
+        assert.equal(typeof a11yCore.compareReports, 'function');
+        assert.equal(typeof a11yCore.fingerprintViolation, 'function');
         `,
       ],
       { cwd: consumerDir },
     );
 
-    log('Verifying ESM import for all 10 packages + subpaths');
+    log('Verifying ESM import for all 11 packages + subpaths');
     await runCmd(
       process.execPath,
       [
@@ -224,6 +232,8 @@ async function main() {
         import { createBridgeMock } from '@ihyeon/webview-bridge-mock';
         import { installPlaywrightBridge } from '@ihyeon/webview-bridge-mock/playwright';
         import { mountBridgeInspector } from '@ihyeon/webview-bridge-mock/inspector';
+        import { auditUrl, runDoctor as runA11yDoctor } from '@ihyeon/a11y-gate';
+        import { compareReports, fingerprintViolation } from '@ihyeon/a11y-gate/core';
 
         assert.equal(typeof protocol.validateEventBatch, 'function');
         assert.equal(typeof protocol.isEventType, 'function');
@@ -246,6 +256,10 @@ async function main() {
         assert.equal(typeof createBridgeMock, 'function');
         assert.equal(typeof installPlaywrightBridge, 'function');
         assert.equal(typeof mountBridgeInspector, 'function');
+        assert.equal(typeof auditUrl, 'function');
+        assert.equal(typeof runA11yDoctor, 'function');
+        assert.equal(typeof compareReports, 'function');
+        assert.equal(typeof fingerprintViolation, 'function');
         `,
       ],
       { cwd: consumerDir },
@@ -258,6 +272,7 @@ async function main() {
       { bin: 'return-review-console', pattern: /return-review-console|usage|사용법/i },
       { bin: 'qa-mcp', pattern: /qa-mcp|usage/i },
       { bin: 'perf-median', pattern: /perf-median|usage/i },
+      { bin: 'a11y-gate', pattern: /a11y-gate|usage/i },
     ];
     const cliResults = {};
     for (const { bin, pattern } of cliChecks) {
@@ -282,8 +297,8 @@ async function main() {
       checks: {
         strictIsolatedNoHoisting: true,
         topLevelPackageCount: topLevel.length,
-        cjsRequireAll10: true,
-        esmImportAll10: true,
+        cjsRequireAll11: true,
+        esmImportAll11: true,
         cliHelp: cliResults,
       },
     };

@@ -26,6 +26,7 @@ export function StackBuilder({ locale }: StackBuilderProps) {
   const [useQaMcp, setUseQaMcp] = useState(true);
   const [usePerfMedian, setUsePerfMedian] = useState(false);
   const [useWebviewBridgeMock, setUseWebviewBridgeMock] = useState(false);
+  const [useA11yGate, setUseA11yGate] = useState(false);
   const [pm, setPm] = useState<PackageManager>('npm');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -41,10 +42,11 @@ export function StackBuilder({ locale }: StackBuilderProps) {
         useQaMcp,
         usePerfMedian,
         useWebviewBridgeMock,
+        useA11yGate,
         pm,
         locale,
       }),
-    [framework, collector, useErrorToTest, useFlowQa, useDemoVideo, useReturnConsole, useQaMcp, usePerfMedian, useWebviewBridgeMock, pm, locale],
+    [framework, collector, useErrorToTest, useFlowQa, useDemoVideo, useReturnConsole, useQaMcp, usePerfMedian, useWebviewBridgeMock, useA11yGate, pm, locale],
   );
 
   const handleCopy = async (id: string, text: string) => {
@@ -126,6 +128,11 @@ export function StackBuilder({ locale }: StackBuilderProps) {
               label={copy.qaOptions.webviewBridgeMock}
               checked={useWebviewBridgeMock}
               onCheckedChange={setUseWebviewBridgeMock}
+            />
+            <Switch
+              label={copy.qaOptions.a11yGate}
+              checked={useA11yGate}
+              onCheckedChange={setUseA11yGate}
             />
           </div>
         </div>
