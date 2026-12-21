@@ -162,6 +162,107 @@ function buildMetaEntries(
       mono: true,
     });
   }
+  if (metadata.perfPreset) {
+    entries.push({
+      key: 'perfPreset',
+      label: labels.perfPreset,
+      value: metadata.perfPreset,
+      mono: true,
+    });
+  }
+  if (metadata.perfPath) {
+    entries.push({
+      key: 'perfPath',
+      label: labels.perfPath,
+      value: metadata.perfPath,
+      mono: true,
+    });
+  }
+  if (typeof metadata.runCount === 'number') {
+    entries.push({
+      key: 'runCount',
+      label: labels.runCount,
+      value: String(metadata.runCount),
+      mono: true,
+    });
+  }
+  if (typeof metadata.perfScoreMedian === 'number') {
+    entries.push({
+      key: 'perfScoreMedian',
+      label: labels.perfScoreMedian,
+      value: `${metadata.perfScoreMedian} / 100`,
+      mono: true,
+    });
+  }
+  if (typeof metadata.lcpMedianMs === 'number') {
+    entries.push({
+      key: 'lcpMedianMs',
+      label: labels.lcpMedianMs,
+      value: `${metadata.lcpMedianMs} ms`,
+      mono: true,
+    });
+  }
+  if (typeof metadata.totalTransferBytes === 'number') {
+    entries.push({
+      key: 'totalTransferBytes',
+      label: labels.totalTransferBytes,
+      value: formatBytes(metadata.totalTransferBytes),
+      mono: true,
+    });
+  }
+  if (metadata.envFingerprint) {
+    entries.push({
+      key: 'envFingerprint',
+      label: labels.envFingerprint,
+      value: metadata.envFingerprint,
+      mono: true,
+    });
+  }
+  if (typeof metadata.thresholdCount === 'number') {
+    entries.push({
+      key: 'thresholdCount',
+      label: labels.thresholdCount,
+      value: String(metadata.thresholdCount),
+      mono: true,
+    });
+  }
+  if (typeof metadata.entryCount === 'number') {
+    const entryDetail = metadata.errorEntryCount
+      ? locale === 'ko'
+        ? `${metadata.entryCount}건 (오류 ${metadata.errorEntryCount}건)`
+        : `${metadata.entryCount} (${metadata.errorEntryCount} error${metadata.errorEntryCount === 1 ? '' : 's'})`
+      : String(metadata.entryCount);
+    entries.push({
+      key: 'entryCount',
+      label: labels.entryCount,
+      value: entryDetail,
+      mono: true,
+    });
+  }
+  if (metadata.adapters && metadata.adapters.length > 0) {
+    entries.push({
+      key: 'adapters',
+      label: labels.adapters,
+      value: metadata.adapters.join(', '),
+      mono: true,
+    });
+  }
+  if (metadata.activeScenario) {
+    entries.push({
+      key: 'activeScenario',
+      label: labels.activeScenario,
+      value: metadata.activeScenario,
+      mono: true,
+    });
+  }
+  if (typeof metadata.evictedCount === 'number') {
+    entries.push({
+      key: 'evictedCount',
+      label: labels.evictedCount,
+      value: String(metadata.evictedCount),
+      mono: true,
+    });
+  }
 
   return entries;
 }

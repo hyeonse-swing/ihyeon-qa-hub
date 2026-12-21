@@ -1351,7 +1351,21 @@ async function runStep8Mcp(rootDir, belResult, flowResult) {
     try {
       const { tools } = await client.listTools();
       const toolNames = tools.map((t) => t.name).sort();
-      assert.equal(toolNames.length, 6, 'Expected 6 MCP tools, got: ' + toolNames.join(', '));
+      assert.ok(toolNames.length >= 6, 'Expected at least 6 MCP tools, got: ' + toolNames.join(', '));
+      const coreTools = [
+        'qa_analyze_errors',
+        'qa_compare_runs',
+        'qa_record_replay',
+        'qa_run_flow',
+        'qa_trace_error',
+        'qa_validate_contract',
+      ];
+      for (const expectedTool of coreTools) {
+        assert.ok(
+          toolNames.includes(expectedTool),
+          'Expected core MCP tool "' + expectedTool + '" in: ' + toolNames.join(', '),
+        );
+      }
 
       const runsRes = await client.readResource({ uri: 'qa://workspace/runs' });
       const runsPayload = JSON.parse(runsRes.contents[0].text);

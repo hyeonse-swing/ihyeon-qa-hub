@@ -14,7 +14,7 @@ test('all ten @ihyeon packages are registered with unique IDs and current versio
   assert.equal(byId.get('flow-qa')?.version, '0.16.0');
   assert.equal(byId.get('demo-video')?.version, '0.5.0');
   assert.equal(byId.get('return-review-console')?.version, '0.4.6');
-  assert.equal(byId.get('qa-mcp')?.version, '0.1.2');
+  assert.equal(byId.get('qa-mcp')?.version, '0.2.0');
   assert.equal(byId.get('perf-median')?.version, '0.1.2');
   assert.equal(byId.get('webview-bridge-mock')?.version, '0.1.2');
   assert.deepEqual(byId.get('demo-video')?.directDeps, ['playwright']);

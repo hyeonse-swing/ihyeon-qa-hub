@@ -7,12 +7,16 @@ export type ContractKind =
   | 'flow-qa-report'
   | 'flow-qa-journey-report'
   | 'error-event-reference'
+  | 'perf-median/report-1'
+  | 'perf-median/budget-1'
+  | 'webview-bridge-mock/timeline-1'
   | 'unknown';
 
 export type PairCheckKind =
   | 'suite-and-report'
   | 'export-and-reference'
   | 'export-and-profile'
+  | 'perf-report+budget'
   | 'unsupported';
 
 export interface ValidationIssue {
@@ -45,6 +49,19 @@ export interface ContractMetadata {
   embeddedClipCount?: number;
   embeddedClipBytes?: number;
   clipBudgetBytes?: number;
+  perfPreset?: string;
+  perfPath?: string;
+  envFingerprint?: string;
+  runCount?: number;
+  perfScoreMedian?: number;
+  lcpMedianMs?: number;
+  totalTransferBytes?: number;
+  thresholdCount?: number;
+  entryCount?: number;
+  adapters?: string[];
+  activeScenario?: string;
+  evictedCount?: number;
+  errorEntryCount?: number;
 }
 
 export interface ContractValidationResult {
@@ -72,7 +89,14 @@ export interface PairValidationResult {
   nextCommand: string | null;
 }
 
-export type SamplePresetId = 'bel-export' | 'flow-qa-pair' | 'invalid-sample';
+export type SamplePresetId =
+  | 'bel-export'
+  | 'flow-qa-pair'
+  | 'perf-report'
+  | 'perf-budget'
+  | 'perf-report-budget-pair'
+  | 'webview-timeline'
+  | 'invalid-sample';
 
 export interface SamplePreset {
   id: SamplePresetId;
@@ -103,6 +127,65 @@ const VALID_JOURNEY_STEP_STATUSES = new Set([
   'error',
   'blocked',
   'unrun',
+]);
+const VALID_PERF_PRESETS = new Set(['mobile', 'desktop']);
+const VALID_BRIDGE_ADAPTERS = new Set(['ios-webkit', 'android-interface', 'rn-webview']);
+const VALID_BRIDGE_DIRECTIONS = new Set(['web->native', 'native->web']);
+const VALID_BRIDGE_STATUSES = new Set(['ok', 'error']);
+
+const BUDGET_SCORE_MIN_KEYS = [
+  'minPerformanceScore',
+  'minAccessibilityScore',
+  'minBestPracticesScore',
+] as const;
+
+const BUDGET_SCORE_DROP_KEYS = ['maxPerformanceDrop', 'maxScoreDrop'] as const;
+
+const BUDGET_NON_NEGATIVE_KEYS = [
+  'maxFcpMs',
+  'maxLcpMs',
+  'maxTbtMs',
+  'maxCls',
+  'maxSpeedIndexMs',
+  'maxTotalBytes',
+  'maxScriptBytes',
+  'maxStylesheetBytes',
+  'maxFontBytes',
+  'maxImageBytes',
+  'maxMediaBytes',
+  'maxTotalTransferKB',
+  'maxScriptTransferKB',
+  'maxStylesheetTransferKB',
+  'maxFontTransferKB',
+  'maxImageTransferKB',
+  'maxMediaTransferKB',
+  'maxFcpDeltaMs',
+  'maxLcpDeltaMs',
+  'maxLcpRegressionMs',
+  'maxTbtDeltaMs',
+  'maxClsDelta',
+  'maxTotalTransferDeltaKB',
+  'maxScriptTransferDeltaKB',
+  'maxImageTransferDeltaKB',
+] as const;
+
+const BUDGET_DELTA_KEYS = new Set<string>([
+  'maxPerformanceDrop',
+  'maxScoreDrop',
+  'maxFcpDeltaMs',
+  'maxLcpDeltaMs',
+  'maxLcpRegressionMs',
+  'maxTbtDeltaMs',
+  'maxClsDelta',
+  'maxTotalTransferDeltaKB',
+  'maxScriptTransferDeltaKB',
+  'maxImageTransferDeltaKB',
+]);
+
+const KNOWN_BUDGET_KEYS = new Set<string>([
+  ...BUDGET_SCORE_MIN_KEYS,
+  ...BUDGET_SCORE_DROP_KEYS,
+  ...BUDGET_NON_NEGATIVE_KEYS,
 ]);
 
 type PlainObject = Record<string, unknown>;
@@ -164,6 +247,16 @@ function getContractLabel(kind: ContractKind, locale: Locale): string {
       );
     case 'error-event-reference':
       return msg(locale, '오류 이벤트 참조 ({ project, eventId })', 'Error Event Reference ({ project, eventId })');
+    case 'perf-median/report-1':
+      return msg(locale, 'Perf Median 측정 보고서 (report-1)', 'Perf Median Report (report-1)');
+    case 'perf-median/budget-1':
+      return msg(locale, 'Perf Median 성능 예산 (budget-1)', 'Perf Median Budget (budget-1)');
+    case 'webview-bridge-mock/timeline-1':
+      return msg(
+        locale,
+        'WebView 브리지 타임라인 (timeline-1)',
+        'WebView Bridge Timeline (timeline-1)',
+      );
     case 'unknown':
       return msg(locale, '알 수 없는 JSON 계약', 'Unknown JSON Contract');
   }
@@ -180,6 +273,11 @@ function getPackageName(kind: ContractKind): string | null {
     case 'flow-qa-report':
     case 'flow-qa-journey-report':
       return '@ihyeon/flow-qa';
+    case 'perf-median/report-1':
+    case 'perf-median/budget-1':
+      return '@ihyeon/perf-median';
+    case 'webview-bridge-mock/timeline-1':
+      return '@ihyeon/webview-bridge-mock';
     case 'unknown':
       return null;
   }
@@ -203,6 +301,15 @@ function detectContractKind(data: PlainObject): ContractKind {
   }
   if (schemaVersion === 'flow-qa/journey-report-1') {
     return 'flow-qa-journey-report';
+  }
+  if (schemaVersion === 'perf-median/report-1') {
+    return 'perf-median/report-1';
+  }
+  if (schemaVersion === 'perf-median/budget-1') {
+    return 'perf-median/budget-1';
+  }
+  if (schemaVersion === 'webview-bridge-mock/timeline-1') {
+    return 'webview-bridge-mock/timeline-1';
   }
   if (
     schemaVersion === undefined &&
@@ -1357,6 +1464,627 @@ function validateErrorEventReference(
   };
 }
 
+function readMedianNumber(container: unknown): number | null {
+  if (!isPlainObject(container)) return null;
+  const median = container.median;
+  return typeof median === 'number' && Number.isFinite(median) ? median : null;
+}
+
+function roundToDecimals(value: number, decimals: number): number {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+}
+
+function validatePerfMedianReport(
+  data: PlainObject,
+  locale: Locale,
+  warnings: ValidationIssue[],
+): ContractValidationResult {
+  const errors: ValidationIssue[] = [];
+  const metadata: ContractMetadata = { schemaVersion: 'perf-median/report-1' };
+
+  if (!Array.isArray(data.runs) || data.runs.length === 0) {
+    errors.push({
+      code: 'PERF_RUNS_REQUIRED',
+      path: '$.runs',
+      message: msg(
+        locale,
+        'runs는 1개 이상의 측정 샘플을 담은 배열이어야 합니다.',
+        'runs must be a non-empty array of measurement samples.',
+      ),
+    });
+  } else {
+    metadata.runCount = data.runs.length;
+    data.runs.forEach((run, idx) => {
+      if (!isPlainObject(run)) {
+        errors.push({
+          code: 'PERF_RUN_NOT_OBJECT',
+          path: `$.runs[${idx}]`,
+          message: msg(
+            locale,
+            '각 측정 샘플(runs 항목)은 객체여야 합니다.',
+            'Each run sample must be an object.',
+          ),
+        });
+      }
+    });
+
+    if (data.runs.length < 3) {
+      warnings.push({
+        code: 'LOW_RUN_COUNT',
+        path: '$.runs',
+        message: msg(
+          locale,
+          `측정 횟수가 ${data.runs.length}회입니다. 안정적인 중앙값(median) 산출을 위해 최소 3회 이상(--runs 3+) 실행을 권장합니다.`,
+          `Only ${data.runs.length} run${data.runs.length === 1 ? '' : 's'} recorded; at least 3 runs (--runs 3+) are recommended for median stability.`,
+        ),
+      });
+    }
+  }
+
+  if (!isPlainObject(data.environment)) {
+    errors.push({
+      code: 'MISSING_PERF_ENVIRONMENT',
+      path: '$.environment',
+      message: msg(
+        locale,
+        'environment 객체(preset, path, fingerprint 포함)가 필요합니다.',
+        'environment object (with preset, path, and fingerprint) is required.',
+      ),
+    });
+  } else {
+    const env = data.environment;
+    if (!isNonEmptyString(env.preset) || !VALID_PERF_PRESETS.has(env.preset)) {
+      errors.push({
+        code: 'INVALID_PERF_PRESET',
+        path: '$.environment.preset',
+        message: msg(
+          locale,
+          'environment.preset은 "mobile" 또는 "desktop"이어야 합니다.',
+          'environment.preset must be either "mobile" or "desktop".',
+        ),
+      });
+    } else {
+      metadata.perfPreset = env.preset;
+    }
+
+    if (!isNonEmptyString(env.path)) {
+      errors.push({
+        code: 'MISSING_PERF_PATH',
+        path: '$.environment.path',
+        message: msg(
+          locale,
+          'environment.path(비어 있지 않은 문자열)가 필요합니다.',
+          'environment.path (non-empty string) is required.',
+        ),
+      });
+    } else {
+      metadata.perfPath = env.path;
+    }
+
+    if (!isNonEmptyString(env.fingerprint)) {
+      errors.push({
+        code: 'MISSING_ENV_FINGERPRINT',
+        path: '$.environment.fingerprint',
+        message: msg(
+          locale,
+          'environment.fingerprint(비어 있지 않은 환경 지문 문자열)가 필요합니다.',
+          'environment.fingerprint (non-empty string) is required.',
+        ),
+      });
+    } else {
+      metadata.envFingerprint = env.fingerprint;
+    }
+  }
+
+  if (!isPlainObject(data.summary)) {
+    errors.push({
+      code: 'MISSING_PERF_SUMMARY',
+      path: '$.summary',
+      message: msg(
+        locale,
+        'summary 객체(scores, vitals, transferBytes 중앙값 포함)가 필요합니다.',
+        'summary object (containing scores, vitals, and transferBytes medians) is required.',
+      ),
+    });
+  } else {
+    const summary = data.summary;
+
+    const scores = isPlainObject(summary.scores) ? summary.scores : null;
+    const perfScoreMedian = scores ? readMedianNumber(scores.performance) : null;
+    if (perfScoreMedian === null || perfScoreMedian < 0 || perfScoreMedian > 100) {
+      errors.push({
+        code: 'INVALID_PERF_SCORE_MEDIAN',
+        path: '$.summary.scores.performance.median',
+        message: msg(
+          locale,
+          'summary.scores.performance.median은 0~100 범위의 유한한 숫자여야 합니다.',
+          'summary.scores.performance.median must be a finite number between 0 and 100.',
+        ),
+      });
+    } else {
+      metadata.perfScoreMedian = perfScoreMedian;
+    }
+
+    if (!isPlainObject(summary.vitals)) {
+      errors.push({
+        code: 'MISSING_PERF_VITALS',
+        path: '$.summary.vitals',
+        message: msg(
+          locale,
+          'summary.vitals 객체(fcpMs, lcpMs, tbtMs, cls, speedIndexMs)가 필요합니다.',
+          'summary.vitals object (fcpMs, lcpMs, tbtMs, cls, speedIndexMs) is required.',
+        ),
+      });
+    } else {
+      const vitalKeys = ['fcpMs', 'lcpMs', 'tbtMs', 'cls', 'speedIndexMs'] as const;
+      for (const key of vitalKeys) {
+        const medianVal = readMedianNumber(summary.vitals[key]);
+        if (medianVal === null || medianVal < 0) {
+          errors.push({
+            code: 'INVALID_PERF_VITAL_MEDIAN',
+            path: `$.summary.vitals.${key}.median`,
+            message: msg(
+              locale,
+              `summary.vitals.${key}.median은 0 이상의 유한한 숫자여야 합니다.`,
+              `summary.vitals.${key}.median must be a non-negative finite number.`,
+            ),
+          });
+        } else if (key === 'lcpMs') {
+          metadata.lcpMedianMs = medianVal;
+        }
+      }
+    }
+
+    if (!isPlainObject(summary.transferBytes)) {
+      errors.push({
+        code: 'MISSING_PERF_TRANSFER_BYTES',
+        path: '$.summary.transferBytes',
+        message: msg(
+          locale,
+          'summary.transferBytes 객체(total.median 포함)가 필요합니다.',
+          'summary.transferBytes object (including total.median) is required.',
+        ),
+      });
+    } else {
+      const totalMedian = readMedianNumber(summary.transferBytes.total);
+      if (totalMedian === null || totalMedian < 0) {
+        errors.push({
+          code: 'INVALID_PERF_TRANSFER_MEDIAN',
+          path: '$.summary.transferBytes.total.median',
+          message: msg(
+            locale,
+            'summary.transferBytes.total.median은 0 이상의 유한한 숫자여야 합니다.',
+            'summary.transferBytes.total.median must be a non-negative finite number.',
+          ),
+        });
+      } else {
+        metadata.totalTransferBytes = totalMedian;
+      }
+
+      if (
+        'script' in summary.transferBytes &&
+        summary.transferBytes.script !== undefined &&
+        summary.transferBytes.script !== null
+      ) {
+        const scriptMedian = readMedianNumber(summary.transferBytes.script);
+        if (scriptMedian === null || scriptMedian < 0) {
+          errors.push({
+            code: 'INVALID_PERF_TRANSFER_MEDIAN',
+            path: '$.summary.transferBytes.script.median',
+            message: msg(
+              locale,
+              'summary.transferBytes.script.median은 0 이상의 유한한 숫자여야 합니다.',
+              'summary.transferBytes.script.median must be a non-negative finite number.',
+            ),
+          });
+        }
+      }
+    }
+  }
+
+  const valid = errors.length === 0;
+  return {
+    valid,
+    contractKind: 'perf-median/report-1',
+    contractLabel: getContractLabel('perf-median/report-1', locale),
+    packageName: getPackageName('perf-median/report-1'),
+    summary: valid
+      ? msg(
+          locale,
+          `Perf Median 보고서 검증 통과 (${metadata.runCount ?? 0}회 측정 · 성능 중앙값 ${metadata.perfScoreMedian ?? 0}점 · LCP ${metadata.lcpMedianMs ?? 0}ms).`,
+          `Valid Perf Median report (${metadata.runCount ?? 0} run${metadata.runCount === 1 ? '' : 's'} · median score ${metadata.perfScoreMedian ?? 0} · LCP ${metadata.lcpMedianMs ?? 0}ms).`,
+        )
+      : msg(
+          locale,
+          `Perf Median 보고서에서 ${errors.length}개 오류가 발견되었습니다.`,
+          `Found ${errors.length} validation error${errors.length === 1 ? '' : 's'} in Perf Median report.`,
+        ),
+    metadata,
+    errors,
+    warnings,
+    nextCommand: valid
+      ? 'npx @ihyeon/perf-median compare ./baseline.json ./current.json --budget ./budget.json --format md'
+      : null,
+  };
+}
+
+function validatePerfMedianBudget(
+  data: PlainObject,
+  locale: Locale,
+  warnings: ValidationIssue[],
+): ContractValidationResult {
+  const errors: ValidationIssue[] = [];
+  const metadata: ContractMetadata = { schemaVersion: 'perf-median/budget-1' };
+
+  let thresholdCount = 0;
+  let totalThresholdFields = 0;
+
+  const validateScoreRangeKey = (key: string) => {
+    if (!(key in data) || data[key] === undefined) return;
+    totalThresholdFields += 1;
+    const val = data[key];
+    if (typeof val !== 'number' || !Number.isFinite(val) || val < 0 || val > 100) {
+      errors.push({
+        code: 'INVALID_BUDGET_THRESHOLD',
+        path: `$.${key}`,
+        message: msg(
+          locale,
+          `예산 임계값 "${key}"는 0~100 범위의 유한한 숫자여야 합니다.`,
+          `Budget threshold "${key}" must be a finite number between 0 and 100.`,
+        ),
+      });
+    } else {
+      thresholdCount += 1;
+    }
+  };
+
+  const validateNonNegativeKey = (key: string) => {
+    if (!(key in data) || data[key] === undefined) return;
+    totalThresholdFields += 1;
+    const val = data[key];
+    if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) {
+      errors.push({
+        code: 'INVALID_BUDGET_THRESHOLD',
+        path: `$.${key}`,
+        message: msg(
+          locale,
+          `예산 임계값 "${key}"는 0 이상의 유한한 숫자여야 합니다.`,
+          `Budget threshold "${key}" must be a non-negative finite number.`,
+        ),
+      });
+    } else {
+      thresholdCount += 1;
+    }
+  };
+
+  for (const key of BUDGET_SCORE_MIN_KEYS) {
+    validateScoreRangeKey(key);
+  }
+  for (const key of BUDGET_SCORE_DROP_KEYS) {
+    validateScoreRangeKey(key);
+  }
+  for (const key of BUDGET_NON_NEGATIVE_KEYS) {
+    validateNonNegativeKey(key);
+  }
+
+  for (const [key, val] of Object.entries(data)) {
+    if (key === 'schemaVersion' || KNOWN_BUDGET_KEYS.has(key) || val === undefined) continue;
+    if (/^(?:min|max)[A-Z]/.test(key)) {
+      totalThresholdFields += 1;
+      if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) {
+        errors.push({
+          code: 'INVALID_BUDGET_THRESHOLD',
+          path: `$.${key}`,
+          message: msg(
+            locale,
+            `예산 임계값 "${key}"는 0 이상의 유한한 숫자여야 합니다.`,
+            `Budget threshold "${key}" must be a non-negative finite number.`,
+          ),
+        });
+      } else {
+        thresholdCount += 1;
+      }
+    }
+  }
+
+  metadata.thresholdCount = thresholdCount;
+
+  if (totalThresholdFields === 0) {
+    warnings.push({
+      code: 'EMPTY_BUDGET_THRESHOLDS',
+      path: '$',
+      message: msg(
+        locale,
+        '설정된 예산 임계값이 없습니다. minPerformanceScore, maxLcpMs 등의 숫자 임계값을 추가하세요.',
+        'No budget thresholds are defined; add numeric thresholds such as minPerformanceScore or maxLcpMs.',
+      ),
+    });
+  }
+
+  const valid = errors.length === 0;
+  return {
+    valid,
+    contractKind: 'perf-median/budget-1',
+    contractLabel: getContractLabel('perf-median/budget-1', locale),
+    packageName: getPackageName('perf-median/budget-1'),
+    summary: valid
+      ? msg(
+          locale,
+          `Perf Median 예산 검증 통과 (${thresholdCount}개 임계값 정의).`,
+          `Valid Perf Median budget (${thresholdCount} threshold${thresholdCount === 1 ? '' : 's'} configured).`,
+        )
+      : msg(
+          locale,
+          `Perf Median 예산에서 ${errors.length}개 오류가 발견되었습니다.`,
+          `Found ${errors.length} validation error${errors.length === 1 ? '' : 's'} in Perf Median budget.`,
+        ),
+    metadata,
+    errors,
+    warnings,
+    nextCommand: valid
+      ? 'npx @ihyeon/perf-median compare ./baseline.json ./current.json --budget ./budget.json'
+      : null,
+  };
+}
+
+function validateWebviewBridgeTimeline(
+  data: PlainObject,
+  locale: Locale,
+  warnings: ValidationIssue[],
+): ContractValidationResult {
+  const errors: ValidationIssue[] = [];
+  const metadata: ContractMetadata = { schemaVersion: 'webview-bridge-mock/timeline-1' };
+
+  if (isNonEmptyString(data.activeScenario)) {
+    metadata.activeScenario = data.activeScenario;
+  }
+
+  if ('maxTimelineEntries' in data && data.maxTimelineEntries !== undefined) {
+    if (
+      typeof data.maxTimelineEntries !== 'number' ||
+      !Number.isInteger(data.maxTimelineEntries) ||
+      data.maxTimelineEntries <= 0
+    ) {
+      errors.push({
+        code: 'INVALID_MAX_TIMELINE_ENTRIES',
+        path: '$.maxTimelineEntries',
+        message: msg(
+          locale,
+          'maxTimelineEntries는 1 이상의 정수여야 합니다.',
+          'maxTimelineEntries must be a positive integer.',
+        ),
+      });
+    }
+  }
+
+  if ('totalRecorded' in data && data.totalRecorded !== undefined) {
+    if (
+      typeof data.totalRecorded !== 'number' ||
+      !Number.isInteger(data.totalRecorded) ||
+      data.totalRecorded < 0
+    ) {
+      errors.push({
+        code: 'INVALID_TOTAL_RECORDED',
+        path: '$.totalRecorded',
+        message: msg(
+          locale,
+          'totalRecorded는 0 이상의 정수여야 합니다.',
+          'totalRecorded must be a non-negative integer.',
+        ),
+      });
+    }
+  }
+
+  if ('evictedCount' in data && data.evictedCount !== undefined) {
+    if (
+      typeof data.evictedCount !== 'number' ||
+      !Number.isInteger(data.evictedCount) ||
+      data.evictedCount < 0
+    ) {
+      errors.push({
+        code: 'INVALID_EVICTED_COUNT',
+        path: '$.evictedCount',
+        message: msg(
+          locale,
+          'evictedCount는 0 이상의 정수여야 합니다.',
+          'evictedCount must be a non-negative integer.',
+        ),
+      });
+    } else {
+      metadata.evictedCount = data.evictedCount;
+      if (data.evictedCount > 0) {
+        warnings.push({
+          code: 'TIMELINE_ENTRIES_EVICTED',
+          path: '$.evictedCount',
+          message: msg(
+            locale,
+            `타임라인 버퍼 한도로 인해 오래된 항목 ${data.evictedCount}건이 제거되었습니다. maxTimelineEntries 확대를 검토하세요.`,
+            `${data.evictedCount} older timeline entr${data.evictedCount === 1 ? 'y was' : 'ies were'} evicted due to buffer limits; consider raising maxTimelineEntries.`,
+          ),
+        });
+      }
+    }
+  }
+
+  if (!Array.isArray(data.entries)) {
+    errors.push({
+      code: 'TIMELINE_ENTRIES_NOT_ARRAY',
+      path: '$.entries',
+      message: msg(
+        locale,
+        'entries 배열이 필요합니다.',
+        'An entries array is required for webview-bridge-mock/timeline-1.',
+      ),
+    });
+  } else {
+    metadata.entryCount = data.entries.length;
+    if (data.entries.length === 0) {
+      warnings.push({
+        code: 'EMPTY_TIMELINE_ENTRIES',
+        path: '$.entries',
+        message: msg(
+          locale,
+          'entries 배열이 비어 있습니다. 기록된 웹뷰 브리지 호출이 없습니다.',
+          'entries array is empty; no WebView bridge calls were recorded.',
+        ),
+      });
+    }
+
+    const adapters = new Set<string>();
+    let errorEntryCount = 0;
+
+    data.entries.forEach((entry, index) => {
+      const basePath = `$.entries[${index}]`;
+      if (!isPlainObject(entry)) {
+        errors.push({
+          code: 'TIMELINE_ENTRY_NOT_OBJECT',
+          path: basePath,
+          message: msg(
+            locale,
+            '각 타임라인 항목은 객체여야 합니다.',
+            'Each timeline entry must be an object.',
+          ),
+        });
+        return;
+      }
+
+      if (typeof entry.seq !== 'number' || !Number.isInteger(entry.seq) || entry.seq < 0) {
+        errors.push({
+          code: 'INVALID_ENTRY_SEQ',
+          path: `${basePath}.seq`,
+          message: msg(
+            locale,
+            'seq는 0 이상의 정수여야 합니다.',
+            'seq must be a non-negative integer.',
+          ),
+        });
+      }
+
+      const validDirection =
+        isNonEmptyString(entry.direction) && VALID_BRIDGE_DIRECTIONS.has(entry.direction);
+      if (!validDirection) {
+        errors.push({
+          code: 'INVALID_ENTRY_DIRECTION',
+          path: `${basePath}.direction`,
+          message: msg(
+            locale,
+            'direction은 "web->native" 또는 "native->web"이어야 합니다.',
+            'direction must be "web->native" or "native->web".',
+          ),
+        });
+      }
+
+      const isValidAdapter =
+        isNonEmptyString(entry.adapter) &&
+        (VALID_BRIDGE_ADAPTERS.has(entry.adapter) ||
+          (entry.adapter === 'native-reply' && entry.direction === 'native->web'));
+      if (!isValidAdapter) {
+        errors.push({
+          code: 'INVALID_BRIDGE_ADAPTER',
+          path: `${basePath}.adapter`,
+          message: msg(
+            locale,
+            'adapter는 "ios-webkit", "android-interface", "rn-webview" (또는 native->web 응답 시 "native-reply") 중 하나여야 합니다.',
+            'adapter must be "ios-webkit", "android-interface", "rn-webview" (or "native-reply" for native->web replies).',
+          ),
+        });
+      } else if (isNonEmptyString(entry.adapter)) {
+        adapters.add(entry.adapter);
+      }
+
+      if (!isNonEmptyString(entry.channel)) {
+        errors.push({
+          code: 'MISSING_ENTRY_CHANNEL',
+          path: `${basePath}.channel`,
+          message: msg(
+            locale,
+            '비어 있지 않은 문자열 channel이 필요합니다.',
+            'Required non-empty string field "channel" is missing.',
+          ),
+        });
+      }
+
+      if (
+        'status' in entry &&
+        entry.status !== undefined &&
+        (!isNonEmptyString(entry.status) || !VALID_BRIDGE_STATUSES.has(entry.status))
+      ) {
+        errors.push({
+          code: 'INVALID_ENTRY_STATUS',
+          path: `${basePath}.status`,
+          message: msg(
+            locale,
+            'status는 "ok" 또는 "error"여야 합니다.',
+            'status must be "ok" or "error".',
+          ),
+        });
+      }
+
+      if (
+        'timestamp' in entry &&
+        entry.timestamp !== undefined &&
+        !isValidTimestamp(entry.timestamp)
+      ) {
+        errors.push({
+          code: 'INVALID_ENTRY_TIMESTAMP',
+          path: `${basePath}.timestamp`,
+          message: msg(
+            locale,
+            'timestamp는 유효한 ISO-8601 문자열 또는 양수 epoch 밀리초여야 합니다.',
+            'timestamp must be a valid ISO-8601 string or positive epoch milliseconds.',
+          ),
+        });
+      }
+
+      if (isNonEmptyString(entry.error) || entry.status === 'error') {
+        errorEntryCount += 1;
+        const channelLabel = isNonEmptyString(entry.channel) ? entry.channel : `#${index}`;
+        const detail = isNonEmptyString(entry.error) ? `: ${entry.error}` : '';
+        warnings.push({
+          code: 'TIMELINE_ENTRY_ERROR',
+          path: `${basePath}.error`,
+          message: msg(
+            locale,
+            `브리지 호출 "${channelLabel}"에서 오류가 기록되었습니다${detail}`,
+            `Bridge call "${channelLabel}" recorded an error${detail}`,
+          ),
+        });
+      }
+    });
+
+    if (adapters.size > 0) {
+      metadata.adapters = [...adapters];
+    }
+    if (errorEntryCount > 0) {
+      metadata.errorEntryCount = errorEntryCount;
+    }
+  }
+
+  const valid = errors.length === 0;
+  return {
+    valid,
+    contractKind: 'webview-bridge-mock/timeline-1',
+    contractLabel: getContractLabel('webview-bridge-mock/timeline-1', locale),
+    packageName: getPackageName('webview-bridge-mock/timeline-1'),
+    summary: valid
+      ? msg(
+          locale,
+          `WebView 브리지 타임라인 검증 통과 (${metadata.entryCount ?? 0}개 항목${metadata.errorEntryCount ? ` · 오류 ${metadata.errorEntryCount}건` : ''}).`,
+          `Valid WebView bridge timeline (${metadata.entryCount ?? 0} entr${metadata.entryCount === 1 ? 'y' : 'ies'}${metadata.errorEntryCount ? ` · ${metadata.errorEntryCount} error${metadata.errorEntryCount === 1 ? '' : 's'}` : ''}).`,
+        )
+      : msg(
+          locale,
+          `WebView 브리지 타임라인에서 ${errors.length}개 오류가 발견되었습니다.`,
+          `Found ${errors.length} validation error${errors.length === 1 ? '' : 's'} in WebView bridge timeline.`,
+        ),
+    metadata,
+    errors,
+    warnings,
+    nextCommand: valid ? 'npm install -D @ihyeon/webview-bridge-mock' : null,
+  };
+}
+
 export function validateContractJson(raw: string, locale: Locale): ContractValidationResult {
   const parsed = parseJsonSafe(raw, locale);
   if (!parsed.ok) {
@@ -1400,6 +2128,12 @@ export function validateContractJson(raw: string, locale: Locale): ContractValid
       return validateFlowQaJourneyReport(parsed.data, locale, warnings);
     case 'error-event-reference':
       return validateErrorEventReference(parsed.data, locale, warnings);
+    case 'perf-median/report-1':
+      return validatePerfMedianReport(parsed.data, locale, warnings);
+    case 'perf-median/budget-1':
+      return validatePerfMedianBudget(parsed.data, locale, warnings);
+    case 'webview-bridge-mock/timeline-1':
+      return validateWebviewBridgeTimeline(parsed.data, locale, warnings);
     case 'unknown':
       return {
         valid: false,
@@ -1420,8 +2154,8 @@ export function validateContractJson(raw: string, locale: Locale): ContractValid
             path: '$.schemaVersion',
             message: msg(
               locale,
-              '지원 형식: schemaVersion 1 (events[]), "error-to-test/profile-1", "flow-qa/suite-1", "flow-qa/report-1", "flow-qa/journey-report-1" 또는 { project, eventId } 참조.',
-              'Supported schemas: schemaVersion 1 (events[]), "error-to-test/profile-1", "flow-qa/suite-1", "flow-qa/report-1", "flow-qa/journey-report-1", or { project, eventId } reference.',
+              '지원 형식: schemaVersion 1 (events[]), "error-to-test/profile-1", "flow-qa/suite-1", "flow-qa/report-1", "flow-qa/journey-report-1", "perf-median/report-1", "perf-median/budget-1", "webview-bridge-mock/timeline-1" 또는 { project, eventId } 참조.',
+              'Supported schemas: schemaVersion 1 (events[]), "error-to-test/profile-1", "flow-qa/suite-1", "flow-qa/report-1", "flow-qa/journey-report-1", "perf-median/report-1", "perf-median/budget-1", "webview-bridge-mock/timeline-1", or { project, eventId } reference.',
             ),
           },
         ],
@@ -1450,6 +2184,12 @@ function getPairLabel(pairKind: PairCheckKind, locale: Locale): string {
         locale,
         '오류 내보내기 ↔ 프로필 매칭 검사 (errors.json + profile.json)',
         'Error Export ↔ Profile Match Check (errors.json + profile.json)',
+      );
+    case 'perf-report+budget':
+      return msg(
+        locale,
+        'Perf Median 보고서 ↔ 예산 검사 (report.json + budget.json)',
+        'Perf Median Report ↔ Budget Check (report.json + budget.json)',
       );
     case 'unsupported':
       return msg(locale, '지원되지 않는 계약 쌍 조합', 'Unsupported Contract Pair');
@@ -1735,14 +2475,166 @@ export function validateContractPair(
     };
   }
 
+  // 4. Perf Median report-1 + budget-1
+  if (kinds.has('perf-median/report-1') && kinds.has('perf-median/budget-1')) {
+    const reportRaw = primary.contractKind === 'perf-median/report-1' ? primaryRaw : secondaryRaw;
+    const budgetRaw = primary.contractKind === 'perf-median/budget-1' ? primaryRaw : secondaryRaw;
+
+    const parsedReport = parseJsonSafe(reportRaw, locale);
+    const parsedBudget = parseJsonSafe(budgetRaw, locale);
+
+    if (parsedReport.ok && parsedBudget.ok && isPlainObject(parsedReport.data.summary)) {
+      const summary = parsedReport.data.summary;
+      const budget = parsedBudget.data;
+      const scores = isPlainObject(summary.scores) ? summary.scores : null;
+      const vitals = isPlainObject(summary.vitals) ? summary.vitals : null;
+      const transfer = isPlainObject(summary.transferBytes) ? summary.transferBytes : null;
+
+      const checkMin = (field: string, actual: number | null, unit: string) => {
+        const limit = budget[field];
+        if (typeof limit !== 'number' || !Number.isFinite(limit) || actual === null) return;
+        if (actual < limit) {
+          pairErrors.push({
+            code: 'PAIR_BUDGET_VIOLATION',
+            path: `budget.json$.${field}`,
+            message: msg(
+              locale,
+              `${field} 예산 위반: 보고서 중앙값(${actual}${unit})이 최소 기준(${limit}${unit})보다 낮습니다.`,
+              `${field} budget violation: report median (${actual}${unit}) is below minimum (${limit}${unit}).`,
+            ),
+          });
+        } else {
+          matchedIds.push(field);
+        }
+      };
+
+      const checkMax = (
+        field: string,
+        actual: number | null,
+        unit: string,
+        displayActual?: string,
+        displayLimit?: string,
+      ) => {
+        const limit = budget[field];
+        if (typeof limit !== 'number' || !Number.isFinite(limit) || actual === null) return;
+        if (actual > limit) {
+          const actualText = displayActual ?? `${actual}${unit}`;
+          const limitText = displayLimit ?? `${limit}${unit}`;
+          pairErrors.push({
+            code: 'PAIR_BUDGET_VIOLATION',
+            path: `budget.json$.${field}`,
+            message: msg(
+              locale,
+              `${field} 예산 초과: 보고서 중앙값(${actualText})이 상한(${limitText})을 넘었습니다.`,
+              `${field} budget exceeded: report median (${actualText}) exceeds limit (${limitText}).`,
+            ),
+          });
+        } else {
+          matchedIds.push(field);
+        }
+      };
+
+      // Scores
+      checkMin('minPerformanceScore', scores ? readMedianNumber(scores.performance) : null, ' pts');
+      checkMin('minAccessibilityScore', scores ? readMedianNumber(scores.accessibility) : null, ' pts');
+      checkMin('minBestPracticesScore', scores ? readMedianNumber(scores.bestPractices) : null, ' pts');
+
+      // Vitals
+      checkMax('maxFcpMs', vitals ? readMedianNumber(vitals.fcpMs) : null, ' ms');
+      checkMax('maxLcpMs', vitals ? readMedianNumber(vitals.lcpMs) : null, ' ms');
+      checkMax('maxTbtMs', vitals ? readMedianNumber(vitals.tbtMs) : null, ' ms');
+      checkMax('maxCls', vitals ? readMedianNumber(vitals.cls) : null, '');
+      checkMax('maxSpeedIndexMs', vitals ? readMedianNumber(vitals.speedIndexMs) : null, ' ms');
+
+      // Transfer bytes (byte thresholds)
+      const transferByteChecks = [
+        ['maxTotalBytes', 'total'],
+        ['maxScriptBytes', 'script'],
+        ['maxStylesheetBytes', 'stylesheet'],
+        ['maxFontBytes', 'font'],
+        ['maxImageBytes', 'image'],
+        ['maxMediaBytes', 'media'],
+      ] as const;
+      for (const [budgetField, transferKey] of transferByteChecks) {
+        const actualBytes = transfer ? readMedianNumber(transfer[transferKey]) : null;
+        const limitVal = budget[budgetField];
+        checkMax(
+          budgetField,
+          actualBytes,
+          ' B',
+          actualBytes !== null ? `${formatBytes(actualBytes)} (${actualBytes} B)` : undefined,
+          typeof limitVal === 'number' && Number.isFinite(limitVal)
+            ? `${formatBytes(limitVal)} (${limitVal} B)`
+            : undefined,
+        );
+      }
+
+      // Transfer bytes (KB thresholds from perf-median/budget-1)
+      const transferKbChecks = [
+        ['maxTotalTransferKB', 'total'],
+        ['maxScriptTransferKB', 'script'],
+        ['maxStylesheetTransferKB', 'stylesheet'],
+        ['maxFontTransferKB', 'font'],
+        ['maxImageTransferKB', 'image'],
+        ['maxMediaTransferKB', 'media'],
+      ] as const;
+      for (const [budgetField, transferKey] of transferKbChecks) {
+        const actualBytes = transfer ? readMedianNumber(transfer[transferKey]) : null;
+        const actualKb = actualBytes !== null ? roundToDecimals(actualBytes / 1024, 2) : null;
+        checkMax(budgetField, actualKb, ' KB');
+      }
+
+      const presentDeltaKeys = Object.keys(budget).filter(
+        (k) => BUDGET_DELTA_KEYS.has(k) && budget[k] !== undefined,
+      );
+      if (presentDeltaKeys.length > 0) {
+        pairWarnings.push({
+          code: 'PAIR_DELTA_THRESHOLDS_SKIPPED',
+          path: 'budget.json$',
+          message: msg(
+            locale,
+            `회귀 변화량 임계값(${presentDeltaKeys.join(', ')})은 기준선+현재 2개 보고서를 비교하는 perf-median compare에서 평가됩니다.`,
+            `Regression delta threshold${presentDeltaKeys.length === 1 ? '' : 's'} (${presentDeltaKeys.join(', ')}) require comparing baseline and current reports with perf-median compare.`,
+          ),
+        });
+      }
+    }
+
+    const valid = primary.valid && secondary.valid && pairErrors.length === 0;
+    return {
+      valid,
+      pairKind: 'perf-report+budget',
+      pairLabel: getPairLabel('perf-report+budget', locale),
+      summary: valid
+        ? msg(
+            locale,
+            `성능 예산 검증 통과 (${matchedIds.length}개 절대 임계값 충족).`,
+            `Performance budget check passed (${matchedIds.length} absolute threshold${matchedIds.length === 1 ? '' : 's'} satisfied).`,
+          )
+        : msg(
+            locale,
+            `성능 예산 검증 실패 (예산 위반 ${pairErrors.length}건 · 개별 오류 ${primary.errors.length + secondary.errors.length}건).`,
+            `Performance budget check failed (${pairErrors.length} budget violation${pairErrors.length === 1 ? '' : 's'}, ${primary.errors.length + secondary.errors.length} schema error${primary.errors.length + secondary.errors.length === 1 ? '' : 's'}).`,
+          ),
+      primary,
+      secondary,
+      matchedIds,
+      errors: pairErrors,
+      warnings: pairWarnings,
+      nextCommand: valid
+        ? 'npx @ihyeon/perf-median compare ./baseline.json ./current.json --budget ./budget.json --format html'
+        : null,
+    };
+  }
+
   // Unsupported pair combination
   pairErrors.push({
     code: 'UNSUPPORTED_PAIR',
     path: '$',
     message: msg(
       locale,
-      '지원되는 쌍 조합은 (1) flow-qa/suite-1 + flow-qa/report-1, (2) Browser Error Log v1 + { project, eventId } 참조, (3) Browser Error Log v1 + error-to-test/profile-1입니다.',
-      'Supported pairs are: (1) flow-qa/suite-1 + flow-qa/report-1, (2) Browser Error Log v1 + { project, eventId } reference, or (3) Browser Error Log v1 + error-to-test/profile-1.',
+      '지원되는 쌍 조합은 (1) flow-qa/suite-1 + flow-qa/report-1, (2) Browser Error Log v1 + { project, eventId } 참조, (3) Browser Error Log v1 + error-to-test/profile-1, (4) perf-median/report-1 + perf-median/budget-1입니다.',
+      'Supported pairs are: (1) flow-qa/suite-1 + flow-qa/report-1, (2) Browser Error Log v1 + { project, eventId } reference, (3) Browser Error Log v1 + error-to-test/profile-1, or (4) perf-median/report-1 + perf-median/budget-1.',
     ),
   });
 
@@ -1763,6 +2655,135 @@ export function validateContractPair(
     nextCommand: null,
   };
 }
+
+const SAMPLE_PERF_REPORT_JSON = JSON.stringify(
+  {
+    schemaVersion: 'perf-median/report-1',
+    toolVersion: '0.1.2',
+    measuredAt: '2026-12-18T03:00:00.000Z',
+    url: 'http://127.0.0.1:4173/',
+    path: '/',
+    preset: 'desktop',
+    runsRequested: 3,
+    warmupRuns: 1,
+    environment: {
+      os: 'darwin',
+      arch: 'arm64',
+      nodeVersion: 'v22.22.3',
+      cpuCount: 10,
+      browserVersion: 'Chrome/134.0.0.0',
+      browserUserAgent: 'Mozilla/5.0 HeadlessChrome/134.0.0.0',
+      lighthouseVersion: '12.4.0',
+      preset: 'desktop',
+      path: '/',
+      fingerprint: '4e8c1f2b9a7d6c5e3f1a2b4c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e',
+    },
+    runs: [
+      {
+        index: 1,
+        fetchedAt: '2026-12-18T03:00:01.000Z',
+        scores: { performance: 96, accessibility: 100, bestPractices: 100, seo: 100 },
+        vitals: { fcpMs: 420, lcpMs: 920, tbtMs: 25, cls: 0.004, speedIndexMs: 680 },
+        transferBytes: { total: 148000, script: 52000, stylesheet: 18000, font: 42000, image: 24000, media: 0, document: 10000, other: 2000 },
+      },
+      {
+        index: 2,
+        fetchedAt: '2026-12-18T03:00:06.000Z',
+        scores: { performance: 97, accessibility: 100, bestPractices: 100, seo: 100 },
+        vitals: { fcpMs: 405, lcpMs: 890, tbtMs: 20, cls: 0.004, speedIndexMs: 650 },
+        transferBytes: { total: 146500, script: 51500, stylesheet: 18000, font: 42000, image: 23000, media: 0, document: 10000, other: 2000 },
+      },
+      {
+        index: 3,
+        fetchedAt: '2026-12-18T03:00:11.000Z',
+        scores: { performance: 95, accessibility: 100, bestPractices: 100, seo: 100 },
+        vitals: { fcpMs: 435, lcpMs: 950, tbtMs: 30, cls: 0.006, speedIndexMs: 710 },
+        transferBytes: { total: 149200, script: 52800, stylesheet: 18000, font: 42000, image: 24400, media: 0, document: 10000, other: 2000 },
+      },
+    ],
+    summary: {
+      scores: {
+        performance: { count: 3, median: 96, min: 95, max: 97, p25: 95.5, p75: 96.5, iqr: 1 },
+        accessibility: { count: 3, median: 100, min: 100, max: 100, p25: 100, p75: 100, iqr: 0 },
+        bestPractices: { count: 3, median: 100, min: 100, max: 100, p25: 100, p75: 100, iqr: 0 },
+        seo: { count: 3, median: 100, min: 100, max: 100, p25: 100, p75: 100, iqr: 0 },
+      },
+      vitals: {
+        fcpMs: { count: 3, median: 420, min: 405, max: 435, p25: 412.5, p75: 427.5, iqr: 15 },
+        lcpMs: { count: 3, median: 920, min: 890, max: 950, p25: 905, p75: 935, iqr: 30 },
+        tbtMs: { count: 3, median: 25, min: 20, max: 30, p25: 22.5, p75: 27.5, iqr: 5 },
+        cls: { count: 3, median: 0.004, min: 0.004, max: 0.006, p25: 0.004, p75: 0.005, iqr: 0.001 },
+        speedIndexMs: { count: 3, median: 680, min: 650, max: 710, p25: 665, p75: 695, iqr: 30 },
+      },
+      transferBytes: {
+        total: { count: 3, median: 148000, min: 146500, max: 149200, p25: 147250, p75: 148600, iqr: 1350 },
+        script: { count: 3, median: 52000, min: 51500, max: 52800, p25: 51750, p75: 52400, iqr: 650 },
+        stylesheet: { count: 3, median: 18000, min: 18000, max: 18000, p25: 18000, p75: 18000, iqr: 0 },
+        font: { count: 3, median: 42000, min: 42000, max: 42000, p25: 42000, p75: 42000, iqr: 0 },
+        image: { count: 3, median: 24000, min: 23000, max: 24400, p25: 23500, p75: 24200, iqr: 700 },
+        media: { count: 3, median: 0, min: 0, max: 0, p25: 0, p75: 0, iqr: 0 },
+        document: { count: 3, median: 10000, min: 10000, max: 10000, p25: 10000, p75: 10000, iqr: 0 },
+        other: { count: 3, median: 2000, min: 2000, max: 2000, p25: 2000, p75: 2000, iqr: 0 },
+      },
+    },
+  },
+  null,
+  2,
+);
+
+const SAMPLE_PERF_BUDGET_JSON = JSON.stringify(
+  {
+    schemaVersion: 'perf-median/budget-1',
+    minPerformanceScore: 90,
+    maxFcpMs: 1200,
+    maxLcpMs: 1800,
+    maxTbtMs: 150,
+    maxCls: 0.05,
+    maxSpeedIndexMs: 1500,
+    maxTotalTransferKB: 250,
+    maxScriptTransferKB: 100,
+  },
+  null,
+  2,
+);
+
+const SAMPLE_WEBVIEW_TIMELINE_JSON = JSON.stringify(
+  {
+    schemaVersion: 'webview-bridge-mock/timeline-1',
+    exportedAt: '2026-12-18T03:05:00.000Z',
+    safeArea: { top: 59, right: 0, bottom: 34, left: 0 },
+    activeScenario: 'payment-success',
+    maxTimelineEntries: 200,
+    totalRecorded: 2,
+    evictedCount: 0,
+    entries: [
+      {
+        id: 'evt-1',
+        seq: 1,
+        timestamp: '2026-12-18T03:04:58.120Z',
+        direction: 'web->native',
+        adapter: 'ios-webkit',
+        channel: 'requestPayment',
+        payload: { orderId: 'ORD-2421', amount: 12000 },
+        matchedRuleId: 'payment-success-rule',
+        status: 'ok',
+      },
+      {
+        id: 'evt-2',
+        seq: 2,
+        timestamp: '2026-12-18T03:04:58.240Z',
+        direction: 'native->web',
+        adapter: 'native-reply',
+        channel: 'native:paymentResult',
+        payload: { status: 'succeeded', receiptId: 'rcpt_mock_001' },
+        durationMs: 120,
+        status: 'ok',
+      },
+    ],
+  },
+  null,
+  2,
+);
 
 export const CONTRACT_PRESETS: readonly SamplePreset[] = [
   {
@@ -1850,6 +2871,59 @@ export const CONTRACT_PRESETS: readonly SamplePreset[] = [
       null,
       2,
     ),
+  },
+  {
+    id: 'perf-report',
+    mode: 'single',
+    label: {
+      ko: 'Perf Median report-1',
+      en: 'Perf Median report-1',
+    },
+    description: {
+      ko: '3회 반복 측정 중앙값·바이탈·전송량·환경 지문이 담긴 perf-median/report-1 샘플',
+      en: '3-run median perf-median/report-1 sample with vitals, transfer bytes and environment fingerprint',
+    },
+    primaryJson: SAMPLE_PERF_REPORT_JSON,
+  },
+  {
+    id: 'perf-budget',
+    mode: 'single',
+    label: {
+      ko: 'Perf Median budget-1',
+      en: 'Perf Median budget-1',
+    },
+    description: {
+      ko: '성능 점수·Core Web Vitals·전송량 상한이 정의된 perf-median/budget-1 샘플',
+      en: 'perf-median/budget-1 sample defining score, Core Web Vitals and transfer ceilings',
+    },
+    primaryJson: SAMPLE_PERF_BUDGET_JSON,
+  },
+  {
+    id: 'perf-report-budget-pair',
+    mode: 'pair',
+    label: {
+      ko: 'Perf report + budget 쌍',
+      en: 'Perf report + budget pair',
+    },
+    description: {
+      ko: 'perf-median/report-1 중앙값을 perf-median/budget-1 절대 임계값과 교차 검증하는 샘플',
+      en: 'Cross-contract pair evaluating perf-median/report-1 medians against perf-median/budget-1 thresholds',
+    },
+    primaryJson: SAMPLE_PERF_REPORT_JSON,
+    secondaryJson: SAMPLE_PERF_BUDGET_JSON,
+  },
+  {
+    id: 'webview-timeline',
+    mode: 'single',
+    label: {
+      ko: 'WebView timeline-1',
+      en: 'WebView timeline-1',
+    },
+    description: {
+      ko: 'iOS WKWebView 결제 요청 및 네이티브 응답 왕복이 기록된 webview-bridge-mock/timeline-1 샘플',
+      en: 'webview-bridge-mock/timeline-1 sample capturing an iOS WKWebView payment request and native reply',
+    },
+    primaryJson: SAMPLE_WEBVIEW_TIMELINE_JSON,
   },
   {
     id: 'invalid-sample',
