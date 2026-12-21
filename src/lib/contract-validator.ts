@@ -2119,6 +2119,12 @@ function validateWebviewBridgeTimeline(
   };
 }
 
+function a11yTargetKey(item: PlainObject): string | null {
+  const { route, theme, viewport } = item;
+  if (!isNonEmptyString(route) || typeof theme !== 'string' || !VALID_A11Y_THEMES.has(theme) || !isNonEmptyString(viewport)) return null;
+  return JSON.stringify([route, theme, viewport]);
+}
+
 function parseA11yExpirationMs(expiresAt: string): number | null {
   const trimmed = expiresAt.trim();
   if (!trimmed) return null;
@@ -3305,6 +3311,7 @@ export function validateContractPair(
     let persistedCount = 0;
     let waivedCount = 0;
     let resolvedCount = 0;
+    let unscannedCount = 0;
     let expiredWaiverCount = 0;
 
     if (
@@ -3397,10 +3404,22 @@ export function validateContractPair(
         });
       });
 
+      const scannedTargets = new Set<string>();
+      if (Array.isArray(parsedReport.data.targets)) {
+        for (const target of parsedReport.data.targets) {
+          const key = isPlainObject(target) ? a11yTargetKey(target) : null;
+          if (key !== null) scannedTargets.add(key);
+        }
+      }
       for (const entry of baselineEntries) {
-        if (isNonEmptyString(entry.fingerprint) && !seenCurrent.has(entry.fingerprint)) {
+        if (!isNonEmptyString(entry.fingerprint) || seenCurrent.has(entry.fingerprint)) continue;
+        const key = a11yTargetKey(entry);
+        if (key !== null && scannedTargets.has(key)) {
           resolvedCount += 1;
           matchedIds.push(`resolved:${entry.fingerprint}`);
+        } else {
+          unscannedCount += 1;
+          matchedIds.push(`unscanned:${entry.fingerprint}`);
         }
       }
 
@@ -3412,6 +3431,9 @@ export function validateContractPair(
     }
 
     const valid = primary.valid && secondary.valid && pairErrors.length === 0;
+    const coverageNote = unscannedCount
+      ? msg(locale, ` · 미검사 ${unscannedCount}건`, `, ${unscannedCount} unscanned`)
+      : '';
     return {
       valid,
       pairKind: 'a11y-report+baseline',
@@ -3419,13 +3441,13 @@ export function validateContractPair(
       summary: valid
         ? msg(
             locale,
-            `접근성 회귀 게이트 통과 (신규 0건 · 기존 ${persistedCount}건 · 면제 ${waivedCount}건 · 해결 ${resolvedCount}건).`,
-            `Accessibility regression gate passed (0 new, ${persistedCount} persisted, ${waivedCount} waived, ${resolvedCount} resolved).`,
+            `접근성 회귀 게이트 통과 (신규 0건 · 기존 ${persistedCount}건 · 면제 ${waivedCount}건 · 해결 ${resolvedCount}건${coverageNote}).`,
+            `Accessibility regression gate passed (0 new, ${persistedCount} persisted, ${waivedCount} waived, ${resolvedCount} resolved${coverageNote}).`,
           )
         : msg(
             locale,
-            `접근성 회귀 게이트 실패 (신규 위반 ${newViolationCount}건 · 만료 면제 ${expiredWaiverCount}건 · 스키마 오류 ${primary.errors.length + secondary.errors.length}건).`,
-            `Accessibility regression gate failed (${newViolationCount} new violation${newViolationCount === 1 ? '' : 's'}, ${expiredWaiverCount} expired waiver${expiredWaiverCount === 1 ? '' : 's'}, ${primary.errors.length + secondary.errors.length} schema error${primary.errors.length + secondary.errors.length === 1 ? '' : 's'}).`,
+            `접근성 회귀 게이트 실패 (신규 위반 ${newViolationCount}건 · 만료 면제 ${expiredWaiverCount}건 · 스키마 오류 ${primary.errors.length + secondary.errors.length}건${coverageNote}).`,
+            `Accessibility regression gate failed (${newViolationCount} new violation${newViolationCount === 1 ? '' : 's'}, ${expiredWaiverCount} expired waiver${expiredWaiverCount === 1 ? '' : 's'}, ${primary.errors.length + secondary.errors.length} schema error${primary.errors.length + secondary.errors.length === 1 ? '' : 's'}${coverageNote}).`,
           ),
       primary,
       secondary,

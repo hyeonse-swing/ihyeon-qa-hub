@@ -10,13 +10,13 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 - `@ihyeon/browser-error-log` (`0.2.45`)
 - `@ihyeon/browser-error-log-react` (`0.2.45`)
 - `@ihyeon/error-to-test` (`0.5.23`)
-- `@ihyeon/flow-qa` (`0.16.0`)
+- `@ihyeon/flow-qa` (`0.16.1`)
 - `@ihyeon/demo-video` (`0.5.0`)
 - `@ihyeon/return-review-console` (`0.4.6`)
-- `@ihyeon/qa-mcp` (`0.3.0`)
-- `@ihyeon/perf-median` (`0.1.2`)
-- `@ihyeon/webview-bridge-mock` (`0.1.2`)
-- `@ihyeon/a11y-gate` (`0.1.0`)
+- `@ihyeon/qa-mcp` (`0.3.1`)
+- `@ihyeon/perf-median` (`0.1.3`)
+- `@ihyeon/webview-bridge-mock` (`0.1.3`)
+- `@ihyeon/a11y-gate` (`0.1.1`)
 
 Plus companion Chrome/Arc/Edge/Firefox MV3 DevTools extension: [`qa-devtools-extension`](https://github.com/hyeonse-swing/qa-devtools-extension) (`0.1.0`).
 

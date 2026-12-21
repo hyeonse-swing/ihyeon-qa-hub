@@ -11,13 +11,13 @@ test('all eleven @ihyeon packages are registered with unique IDs and current ver
   assert.equal(byId.get('sdk')?.version, '0.2.45');
   assert.equal(byId.get('react')?.version, '0.2.45');
   assert.equal(byId.get('error-to-test')?.version, '0.5.23');
-  assert.equal(byId.get('flow-qa')?.version, '0.16.0');
+  assert.equal(byId.get('flow-qa')?.version, '0.16.1');
   assert.equal(byId.get('demo-video')?.version, '0.5.0');
   assert.equal(byId.get('return-review-console')?.version, '0.4.6');
-  assert.equal(byId.get('qa-mcp')?.version, '0.3.0');
-  assert.equal(byId.get('perf-median')?.version, '0.1.2');
-  assert.equal(byId.get('webview-bridge-mock')?.version, '0.1.2');
-  assert.equal(byId.get('a11y-gate')?.version, '0.1.0');
+  assert.equal(byId.get('qa-mcp')?.version, '0.3.1');
+  assert.equal(byId.get('perf-median')?.version, '0.1.3');
+  assert.equal(byId.get('webview-bridge-mock')?.version, '0.1.3');
+  assert.equal(byId.get('a11y-gate')?.version, '0.1.1');
   assert.deepEqual(byId.get('demo-video')?.directDeps, ['playwright']);
   assert.deepEqual(byId.get('qa-mcp')?.directDeps, ['@modelcontextprotocol/sdk', 'zod']);
   assert.equal(byId.get('qa-mcp')?.peerDeps.length, 7);

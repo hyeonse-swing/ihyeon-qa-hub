@@ -1066,6 +1066,33 @@ test('validates a11y-gate/baseline-1 in EN and KO, warns on expired waivers, and
   assert.ok(codes.has('INVALID_A11Y_WAIVER_EXPIRES_AT'));
 });
 
+test('only the exact route, theme and viewport actually scanned can resolve a baseline entry', () => {
+  const target = { route: '/checkout', theme: 'dark', viewport: 'desktop' };
+  const entries = [
+    { ...target, fingerprint: 'fixed' },
+    { ...target, route: '/', fingerprint: 'other-route' },
+    { ...target, theme: 'light', fingerprint: 'other-theme' },
+    { ...target, viewport: 'mobile', fingerprint: 'other-viewport' },
+  ].map((item) => ({ ...item, ruleId: 'button-name', impact: 'critical', target: ['button'] }));
+  const baseline = JSON.stringify({
+    schemaVersion: 'a11y-gate/baseline-1', generatedAt: '2026-12-21T00:00:00Z', entries,
+  });
+  const current = JSON.stringify(makeA11yReport({ targets: [target] }));
+  const result = validateContractPair(current, baseline, 'en');
+  assert.equal(result.valid, true);
+  assert.match(result.summary, /1 resolved, 3 unscanned/);
+  assert.deepEqual(result.matchedIds, [
+    'resolved:fixed', 'unscanned:other-route', 'unscanned:other-theme', 'unscanned:other-viewport',
+  ]);
+  const reversed = validateContractPair(baseline, current, 'ko');
+  assert.match(reversed.summary, /해결 1건 · 미검사 3건/);
+  assert.deepEqual(reversed.matchedIds, result.matchedIds);
+  const noTargets = JSON.stringify(makeA11yReport({ targets: undefined }));
+  const missing = validateContractPair(noTargets, baseline, 'en');
+  assert.match(missing.summary, /0 resolved, 4 unscanned/);
+  assert.ok(missing.matchedIds.every((id) => id.startsWith('unscanned:')));
+});
+
 test('cross-contract pair check a11y-report+baseline flags new violations and expired waivers in either slot order (KO & EN)', () => {
   const knownViolation = {
     fingerprint: 'fp_known_01',
