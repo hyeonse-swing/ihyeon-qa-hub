@@ -614,12 +614,12 @@ test('validates perf-median/budget-1 in EN and KO, warns on empty budget, and re
     maxTbtMs: 150,
     maxCls: 0.05,
     maxSpeedIndexMs: 1600,
-    maxTotalBytes: 300000,
-    maxScriptBytes: 100000,
+    maxImageTransferKB: 150,
+    maxFontTransferKB: 40,
     maxTotalTransferKB: 300,
     maxScriptTransferKB: 100,
-    maxLcpRegressionMs: 200,
-    maxScoreDrop: 5,
+    maxLcpDeltaMs: 200,
+    maxPerformanceDrop: 5,
   });
   const okEn = validateContractJson(validBudget, 'en');
   assert.equal(okEn.valid, true);
@@ -642,15 +642,16 @@ test('validates perf-median/budget-1 in EN and KO, warns on empty budget, and re
       schemaVersion: 'perf-median/budget-1',
       minPerformanceScore: 105,
       maxLcpMs: -50,
-      maxTotalBytes: '200000',
-      maxScoreDrop: -2,
+      maxTotalTransferKB: '200',
+      maxPerformanceDrop: -2,
       maxCustomMetricMs: -1,
     }),
     'ko',
   );
   assert.equal(invalidBudgetKo.valid, false);
   assert.equal(invalidBudgetKo.errors.length, 5);
-  assert.ok(invalidBudgetKo.errors.every((e) => e.code === 'INVALID_BUDGET_THRESHOLD'));
+  assert.equal(invalidBudgetKo.errors.filter((e) => e.code === 'INVALID_BUDGET_THRESHOLD').length, 4);
+  assert.ok(invalidBudgetKo.errors.some((e) => e.code === 'UNKNOWN_BUDGET_KEY' && e.path === '$.maxCustomMetricMs'));
   assert.match(invalidBudgetKo.summary, /오류가 발견/);
 });
 
@@ -775,11 +776,9 @@ test('cross-contract pair check perf-report+budget evaluates thresholds in eithe
     maxTbtMs: 100,
     maxCls: 0.05,
     maxSpeedIndexMs: 1200,
-    maxTotalBytes: 250000,
-    maxScriptBytes: 80000,
     maxTotalTransferKB: 250,
     maxScriptTransferKB: 80,
-    maxLcpRegressionMs: 200,
+    maxLcpDeltaMs: 200,
   });
 
   // Order 1: report + budget (EN)
@@ -789,8 +788,7 @@ test('cross-contract pair check perf-report+budget evaluates thresholds in eithe
   assert.equal(passOrder1.errors.length, 0);
   assert.ok(passOrder1.matchedIds.includes('minPerformanceScore'));
   assert.ok(passOrder1.matchedIds.includes('maxLcpMs'));
-  assert.ok(passOrder1.matchedIds.includes('maxTotalBytes'));
-  assert.ok(passOrder1.matchedIds.includes('maxScriptBytes'));
+  assert.ok(passOrder1.matchedIds.includes('maxScriptTransferKB'));
   assert.ok(passOrder1.matchedIds.includes('maxTotalTransferKB'));
   assert.equal(
     passOrder1.warnings.some((w) => w.code === 'PAIR_DELTA_THRESHOLDS_SKIPPED'),
@@ -813,8 +811,8 @@ test('cross-contract pair check perf-report+budget evaluates thresholds in eithe
     maxTbtMs: 20,
     maxCls: 0.005,
     maxSpeedIndexMs: 700,
-    maxTotalBytes: 150000,
-    maxScriptBytes: 50000,
+    maxTotalTransferKB: 150,
+    maxScriptTransferKB: 50,
   });
 
   const failEn = validateContractPair(reportJson, strictBudgetJson, 'en');
@@ -830,8 +828,51 @@ test('cross-contract pair check perf-report+budget evaluates thresholds in eithe
   assert.equal(failKoReversed.errors.length, 8);
   assert.match(failKoReversed.summary, /예산 검증 실패/);
   assert.ok(failKoReversed.errors.some((e) => e.path === 'budget.json$.minPerformanceScore'));
-  assert.ok(failKoReversed.errors.some((e) => e.path === 'budget.json$.maxTotalBytes'));
-  assert.ok(failKoReversed.errors.some((e) => e.path === 'budget.json$.maxScriptBytes'));
+  assert.ok(failKoReversed.errors.some((e) => e.path === 'budget.json$.maxTotalTransferKB'));
+  assert.ok(failKoReversed.errors.some((e) => e.path === 'budget.json$.maxScriptTransferKB'));
+});
+
+test('rejects unknown perf-median budget keys alone and in pairs in KO and EN', () => {
+  const reportJson = JSON.stringify(makePerfReport());
+  for (const locale of ['ko', 'en'] as const) {
+    for (const supportedKeys of [{}, { minPerformanceScore: 90 }]) {
+      const budgetJson = JSON.stringify({
+        schemaVersion: 'perf-median/budget-1',
+        ...supportedKeys,
+        maxLCPMs: 1,
+      });
+      const budget = validateContractJson(budgetJson, locale);
+      assert.equal(budget.valid, false);
+      assert.equal(budget.metadata.thresholdCount, Object.keys(supportedKeys).length);
+      assert.equal(budget.errors[0].code, 'UNKNOWN_BUDGET_KEY');
+      assert.equal(budget.errors[0].path, '$.maxLCPMs');
+      assert.match(budget.errors[0].message, /maxLcpMs/);
+      assert.equal(budget.nextCommand, null);
+
+      for (const [first, second] of [[reportJson, budgetJson], [budgetJson, reportJson]]) {
+        const pair = validateContractPair(first, second, locale);
+        assert.equal(pair.pairKind, 'perf-report+budget');
+        assert.equal(pair.valid, false);
+        assert.deepEqual(pair.matchedIds, []);
+        assert.equal(pair.nextCommand, null);
+        assert.match(pair.summary, locale === 'ko' ? /예산 검증 실패/ : /Performance budget check failed/);
+      }
+    }
+
+    const legacyBudget = validateContractJson(JSON.stringify({
+      schemaVersion: 'perf-median/budget-1',
+      maxTotalBytes: 153600,
+      maxScoreDrop: 1,
+      maxLcpRegressionMs: 200,
+    }), locale);
+    assert.equal(legacyBudget.valid, false);
+    assert.equal(legacyBudget.errors.length, 3);
+    assert.ok(legacyBudget.errors.every((e) => e.code === 'UNKNOWN_BUDGET_KEY'));
+    assert.match(legacyBudget.errors[0].message, /maxTotalTransferKB/);
+    assert.match(legacyBudget.errors[0].message, /1024/);
+    assert.match(legacyBudget.errors[1].message, /maxPerformanceDrop/);
+    assert.match(legacyBudget.errors[2].message, /maxLcpDeltaMs/);
+  }
 });
 
 function makeA11yReport(overrides: Record<string, unknown> = {}): Record<string, unknown> {

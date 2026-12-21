@@ -160,7 +160,7 @@ const BUDGET_SCORE_MIN_KEYS = [
   'minBestPracticesScore',
 ] as const;
 
-const BUDGET_SCORE_DROP_KEYS = ['maxPerformanceDrop', 'maxScoreDrop'] as const;
+const BUDGET_SCORE_DROP_KEYS = ['maxPerformanceDrop'] as const;
 
 const BUDGET_NON_NEGATIVE_KEYS = [
   'maxFcpMs',
@@ -168,12 +168,6 @@ const BUDGET_NON_NEGATIVE_KEYS = [
   'maxTbtMs',
   'maxCls',
   'maxSpeedIndexMs',
-  'maxTotalBytes',
-  'maxScriptBytes',
-  'maxStylesheetBytes',
-  'maxFontBytes',
-  'maxImageBytes',
-  'maxMediaBytes',
   'maxTotalTransferKB',
   'maxScriptTransferKB',
   'maxStylesheetTransferKB',
@@ -182,7 +176,6 @@ const BUDGET_NON_NEGATIVE_KEYS = [
   'maxMediaTransferKB',
   'maxFcpDeltaMs',
   'maxLcpDeltaMs',
-  'maxLcpRegressionMs',
   'maxTbtDeltaMs',
   'maxClsDelta',
   'maxTotalTransferDeltaKB',
@@ -192,10 +185,8 @@ const BUDGET_NON_NEGATIVE_KEYS = [
 
 const BUDGET_DELTA_KEYS = new Set<string>([
   'maxPerformanceDrop',
-  'maxScoreDrop',
   'maxFcpDeltaMs',
   'maxLcpDeltaMs',
-  'maxLcpRegressionMs',
   'maxTbtDeltaMs',
   'maxClsDelta',
   'maxTotalTransferDeltaKB',
@@ -207,6 +198,17 @@ const KNOWN_BUDGET_KEYS = new Set<string>([
   ...BUDGET_SCORE_MIN_KEYS,
   ...BUDGET_SCORE_DROP_KEYS,
   ...BUDGET_NON_NEGATIVE_KEYS,
+]);
+
+const LEGACY_BUDGET_KEYS = new Map<string, { replacement: string; bytes?: true }>([
+  ['maxScoreDrop', { replacement: 'maxPerformanceDrop' }],
+  ['maxLcpRegressionMs', { replacement: 'maxLcpDeltaMs' }],
+  ['maxTotalBytes', { replacement: 'maxTotalTransferKB', bytes: true }],
+  ['maxScriptBytes', { replacement: 'maxScriptTransferKB', bytes: true }],
+  ['maxStylesheetBytes', { replacement: 'maxStylesheetTransferKB', bytes: true }],
+  ['maxFontBytes', { replacement: 'maxFontTransferKB', bytes: true }],
+  ['maxImageBytes', { replacement: 'maxImageTransferKB', bytes: true }],
+  ['maxMediaBytes', { replacement: 'maxMediaTransferKB', bytes: true }],
 ]);
 
 type PlainObject = Record<string, unknown>;
@@ -1802,29 +1804,30 @@ function validatePerfMedianBudget(
     validateNonNegativeKey(key);
   }
 
-  for (const [key, val] of Object.entries(data)) {
-    if (key === 'schemaVersion' || KNOWN_BUDGET_KEYS.has(key) || val === undefined) continue;
-    if (/^(?:min|max)[A-Z]/.test(key)) {
-      totalThresholdFields += 1;
-      if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) {
-        errors.push({
-          code: 'INVALID_BUDGET_THRESHOLD',
-          path: `$.${key}`,
-          message: msg(
+  for (const key of Object.keys(data)) {
+    if (key === 'schemaVersion' || KNOWN_BUDGET_KEYS.has(key)) continue;
+    const legacy = LEGACY_BUDGET_KEYS.get(key);
+    const replacement = legacy?.replacement ??
+      [...KNOWN_BUDGET_KEYS].find((known) => known.toLowerCase() === key.toLowerCase());
+    const hint = replacement
+      ? legacy?.bytes
+        ? msg(
             locale,
-            `예산 임계값 "${key}"는 0 이상의 유한한 숫자여야 합니다.`,
-            `Budget threshold "${key}" must be a non-negative finite number.`,
-          ),
-        });
-      } else {
-        thresholdCount += 1;
-      }
-    }
+            ` "${replacement}"에 바이트 값을 1024로 나눈 KB 단위의 값을 입력하세요.`,
+            ` Use "${replacement}" with the limit in KB (divide bytes by 1024).`,
+          )
+        : msg(locale, ` "${replacement}"를 사용하세요.`, ` Use "${replacement}".`)
+      : '';
+    errors.push({
+      code: 'UNKNOWN_BUDGET_KEY',
+      path: `$.${key}`,
+      message: msg(locale, `지원하지 않는 예산 키 "${key}"입니다.`, `Unknown budget key "${key}".`) + hint,
+    });
   }
 
   metadata.thresholdCount = thresholdCount;
 
-  if (totalThresholdFields === 0) {
+  if (totalThresholdFields === 0 && errors.length === 0) {
     warnings.push({
       code: 'EMPTY_BUDGET_THRESHOLDS',
       path: '$',
@@ -3150,12 +3153,14 @@ export function validateContractPair(
   // 4. Perf Median report-1 + budget-1
   if (kinds.has('perf-median/report-1') && kinds.has('perf-median/budget-1')) {
     const reportRaw = primary.contractKind === 'perf-median/report-1' ? primaryRaw : secondaryRaw;
-    const budgetRaw = primary.contractKind === 'perf-median/budget-1' ? primaryRaw : secondaryRaw;
+    const budgetIsPrimary = primary.contractKind === 'perf-median/budget-1';
+    const budgetRaw = budgetIsPrimary ? primaryRaw : secondaryRaw;
+    const budgetResult = budgetIsPrimary ? primary : secondary;
 
     const parsedReport = parseJsonSafe(reportRaw, locale);
     const parsedBudget = parseJsonSafe(budgetRaw, locale);
 
-    if (parsedReport.ok && parsedBudget.ok && isPlainObject(parsedReport.data.summary)) {
+    if (budgetResult.valid && parsedReport.ok && parsedBudget.ok && isPlainObject(parsedReport.data.summary)) {
       const summary = parsedReport.data.summary;
       const budget = parsedBudget.data;
       const scores = isPlainObject(summary.scores) ? summary.scores : null;
@@ -3180,25 +3185,17 @@ export function validateContractPair(
         }
       };
 
-      const checkMax = (
-        field: string,
-        actual: number | null,
-        unit: string,
-        displayActual?: string,
-        displayLimit?: string,
-      ) => {
+      const checkMax = (field: string, actual: number | null, unit: string) => {
         const limit = budget[field];
         if (typeof limit !== 'number' || !Number.isFinite(limit) || actual === null) return;
         if (actual > limit) {
-          const actualText = displayActual ?? `${actual}${unit}`;
-          const limitText = displayLimit ?? `${limit}${unit}`;
           pairErrors.push({
             code: 'PAIR_BUDGET_VIOLATION',
             path: `budget.json$.${field}`,
             message: msg(
               locale,
-              `${field} 예산 초과: 보고서 중앙값(${actualText})이 상한(${limitText})을 넘었습니다.`,
-              `${field} budget exceeded: report median (${actualText}) exceeds limit (${limitText}).`,
+              `${field} 예산 초과: 보고서 중앙값(${actual}${unit})이 상한(${limit}${unit})을 넘었습니다.`,
+              `${field} budget exceeded: report median (${actual}${unit}) exceeds limit (${limit}${unit}).`,
             ),
           });
         } else {
@@ -3217,29 +3214,6 @@ export function validateContractPair(
       checkMax('maxTbtMs', vitals ? readMedianNumber(vitals.tbtMs) : null, ' ms');
       checkMax('maxCls', vitals ? readMedianNumber(vitals.cls) : null, '');
       checkMax('maxSpeedIndexMs', vitals ? readMedianNumber(vitals.speedIndexMs) : null, ' ms');
-
-      // Transfer bytes (byte thresholds)
-      const transferByteChecks = [
-        ['maxTotalBytes', 'total'],
-        ['maxScriptBytes', 'script'],
-        ['maxStylesheetBytes', 'stylesheet'],
-        ['maxFontBytes', 'font'],
-        ['maxImageBytes', 'image'],
-        ['maxMediaBytes', 'media'],
-      ] as const;
-      for (const [budgetField, transferKey] of transferByteChecks) {
-        const actualBytes = transfer ? readMedianNumber(transfer[transferKey]) : null;
-        const limitVal = budget[budgetField];
-        checkMax(
-          budgetField,
-          actualBytes,
-          ' B',
-          actualBytes !== null ? `${formatBytes(actualBytes)} (${actualBytes} B)` : undefined,
-          typeof limitVal === 'number' && Number.isFinite(limitVal)
-            ? `${formatBytes(limitVal)} (${limitVal} B)`
-            : undefined,
-        );
-      }
 
       // Transfer bytes (KB thresholds from perf-median/budget-1)
       const transferKbChecks = [

@@ -316,7 +316,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'qa-mcp',
     name: '@ihyeon/qa-mcp',
     shortName: 'qa-mcp',
-    version: '0.3.1',
+    version: '0.3.2',
     stage: 'agent',
     runtime: { ko: '로컬 stdio MCP 서버 · Node 22/24/26', en: 'Local stdio MCP server · Node 22/24/26' },
     nodeRange: '^22.13.0 || ^24.0.0 || >=26.0.0',
@@ -717,7 +717,7 @@ export const CONTRACT_RULES: ContractRule[] = [
       ko: '워크스페이스 샌드박스 MCP 브리지',
       en: 'Workspace-sandboxed MCP bridge',
     },
-    packages: 'qa-mcp 0.3.1 · error-to-test 0.5.23 · flow-qa 0.16.1 · demo-video 0.5.0 · perf-median 0.1.3 · a11y-gate 0.1.1',
+    packages: 'qa-mcp 0.3.2 · error-to-test 0.5.23 · flow-qa 0.16.1 · demo-video 0.5.0 · perf-median 0.1.3 · a11y-gate 0.1.1',
     summary: {
       ko: 'AI 코딩 에이전트가 9종 QA 도구(11종 계약·오류·흐름·영상·성능·웹뷰·qa_check_a11y)와 저장 실행 목록을 표준 MCP stdio로 호출할 때 --workspace 바깥 경로와 심볼릭 링크 탈출을 차단하고, 선택 peer 7종 중 설치된 것만 지연 로드합니다.',
       en: 'Exposes nine QA tools (11 schemas, errors, flows, replay, performance, WebView and qa_check_a11y) and saved run discovery over stdio MCP while blocking paths and symlinks outside --workspace and loading the seven optional @ihyeon peers lazily.',

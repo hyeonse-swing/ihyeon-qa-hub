@@ -13,7 +13,7 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 - `@ihyeon/flow-qa` (`0.16.1`)
 - `@ihyeon/demo-video` (`0.5.0`)
 - `@ihyeon/return-review-console` (`0.4.6`)
-- `@ihyeon/qa-mcp` (`0.3.1`)
+- `@ihyeon/qa-mcp` (`0.3.2`)
 - `@ihyeon/perf-median` (`0.1.3`)
 - `@ihyeon/webview-bridge-mock` (`0.1.3`)
 - `@ihyeon/a11y-gate` (`0.1.1`)
