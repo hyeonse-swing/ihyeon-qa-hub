@@ -681,6 +681,14 @@ a:hover {
   margin-bottom: 12px;
 }
 
+.control-block__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-2) * var(--space-factor)) calc(var(--space-4) * var(--space-factor));
+  margin-top: calc(var(--space-3) * var(--space-factor));
+  font-size: var(--text-sm);
+}
+
 .switch-stack {
   display: flex;
   flex-direction: column;
@@ -777,6 +785,11 @@ a:hover {
   font-size: var(--text-base);
   font-weight: 600;
   color: var(--ink);
+}
+
+.output-block__note {
+  font-size: var(--text-sm);
+  color: var(--muted);
 }
 
 /* Matrix + Inspector */

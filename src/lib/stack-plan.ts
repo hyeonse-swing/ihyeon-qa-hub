@@ -1,4 +1,4 @@
-import { PACKAGES, type Locale, type PackageInfo } from '../data/ecosystem.ts';
+import { PACKAGES, WEBVIEW_QA_SHELL_SETUP, type Locale, type PackageInfo } from '../data/ecosystem.ts';
 
 export type FrameworkChoice = 'none' | 'vanilla' | 'react';
 export type CollectorChoice = 'selfHosted' | 'custom';
@@ -14,6 +14,7 @@ export interface StackOptions {
   useQaMcp?: boolean;
   usePerfMedian?: boolean;
   useWebviewBridgeMock?: boolean;
+  useWebviewQaShell?: boolean;
   useA11yGate?: boolean;
   pm: PackageManager;
   locale: Locale;
@@ -28,6 +29,7 @@ export interface StackPlan {
   peerConstraint: string;
   installCommand: string;
   wiringSnippet: string;
+  webviewShellSetup: string | null;
   skillCommand: string | null;
   includedList: IncludedPackage[];
 }
@@ -43,6 +45,7 @@ export function buildStackPlan(options: StackOptions): StackPlan {
     useQaMcp = false,
     usePerfMedian = false,
     useWebviewBridgeMock = false,
+    useWebviewQaShell = false,
     useA11yGate = false,
     pm,
     locale,
@@ -89,6 +92,7 @@ export function buildStackPlan(options: StackOptions): StackPlan {
     devPkgs.push('@ihyeon/a11y-gate');
   }
 
+  const usesSelfHostedCollector = framework !== 'none' && collector === 'selfHosted';
   const nodeBaseline =
     useDemoVideo && useFlowQa
       ? 'Node 24.22.3 LTS (or ^22.22.3 / >=26.13.1)'
@@ -100,9 +104,9 @@ export function buildStackPlan(options: StackOptions): StackPlan {
             ? usePerfMedian
               ? 'Node 24.22.3 LTS (or ^22.19.0 / ^24.0.0 / >=26.0.0)'
               : 'Node 24.22.3 LTS (or ^22.13.0 / ^24.0.0 / >=26.0.0)'
-            : useReturnConsole
+            : useReturnConsole || (useWebviewQaShell && !usesSelfHostedCollector)
               ? 'Node >=22.13.0 (24.22.3 LTS recommended)'
-              : framework !== 'none' && collector === 'selfHosted'
+              : usesSelfHostedCollector
                 ? 'Node 24.22.3 LTS for SQLite collector'
                 : framework !== 'none'
                   ? 'Browser ESM/CJS (any Node for build)'
@@ -116,6 +120,13 @@ export function buildStackPlan(options: StackOptions): StackPlan {
   }
   if (useDemoVideo) {
     prereqs.push('Chromium + FFmpeg (libx264) + FFprobe');
+  }
+  if (useWebviewQaShell) {
+    prereqs.push(
+      locale === 'ko'
+        ? 'WebView QA Shell · pnpm 10.11.0 · Expo SDK 55 호환 Expo Go · iOS는 macOS + Xcode, Android는 Android SDK + 에뮬레이터'
+        : 'WebView QA Shell · pnpm 10.11.0 · Expo Go for Expo SDK 55 · macOS + Xcode (iOS) or Android SDK + emulator',
+    );
   }
   const peerConstraint =
     prereqs.length > 0
@@ -303,7 +314,10 @@ ${a11yRunCmd} scan --serve dist --themes light,dark --viewports desktop,mobile`,
 
   const includedList = PACKAGES.filter(
     (pkg) =>
-      appPkgs.includes(pkg.name) || devPkgs.includes(pkg.name) || autoDeps.includes(pkg.name),
+      appPkgs.includes(pkg.name) ||
+      devPkgs.includes(pkg.name) ||
+      autoDeps.includes(pkg.name) ||
+      (useWebviewQaShell && pkg.id === 'webview-qa-shell'),
   ).map((pkg) => ({
     ...pkg,
     isAuto: autoDeps.includes(pkg.name),
@@ -314,6 +328,7 @@ ${a11yRunCmd} scan --serve dist --themes light,dark --viewports desktop,mobile`,
     peerConstraint,
     installCommand: installLines.join('\n'),
     wiringSnippet: wiringParts.join('\n\n'),
+    webviewShellSetup: useWebviewQaShell ? WEBVIEW_QA_SHELL_SETUP : null,
     skillCommand: skillLines.length > 0 ? skillLines.join('\n') : null,
     includedList,
   };

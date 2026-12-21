@@ -2,7 +2,7 @@
 
 ## Scope
 
-This repository hosts the static web hub for [`qa.hyeonse.dev`](https://qa.hyeonse.dev/) and the weekly cross-package canary E2E script (`scripts/canary-e2e.mjs`) for the seven `@ihyeon/*` npm packages.
+This repository hosts the static web hub and the weekly npm and pnpm canaries for twelve `@ihyeon/*` packages, including the standalone WebView QA Shell generator. [QA Suite](https://qa.hyeonse.dev/)
 
 ## Reporting a Vulnerability
 

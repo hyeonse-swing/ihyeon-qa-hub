@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@hyeonse/design-system/primitives';
 import { RadioGroup, Switch } from '@hyeonse/design-system/fields';
-import { UI_COPY, type Locale } from '../data/ecosystem';
+import { PACKAGES, UI_COPY, type Locale } from '../data/ecosystem';
 import {
   buildStackPlan,
   type CollectorChoice,
@@ -12,6 +12,14 @@ import {
 interface StackBuilderProps {
   locale: Locale;
 }
+
+const WEBVIEW_PACKAGES = PACKAGES.filter(
+  (pkg) => pkg.id === 'webview-bridge-mock' || pkg.id === 'webview-qa-shell',
+);
+const WEBVIEW_SHELL_LAUNCH = [
+  'pnpm launch:ios https://example.com',
+  'pnpm launch:android https://example.com',
+].join('\n');
 
 export function StackBuilder({ locale }: StackBuilderProps) {
   const copy = UI_COPY[locale].builder;
@@ -26,6 +34,7 @@ export function StackBuilder({ locale }: StackBuilderProps) {
   const [useQaMcp, setUseQaMcp] = useState(true);
   const [usePerfMedian, setUsePerfMedian] = useState(false);
   const [useWebviewBridgeMock, setUseWebviewBridgeMock] = useState(false);
+  const [useWebviewQaShell, setUseWebviewQaShell] = useState(false);
   const [useA11yGate, setUseA11yGate] = useState(false);
   const [pm, setPm] = useState<PackageManager>('npm');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -42,12 +51,17 @@ export function StackBuilder({ locale }: StackBuilderProps) {
         useQaMcp,
         usePerfMedian,
         useWebviewBridgeMock,
+        useWebviewQaShell,
         useA11yGate,
         pm,
         locale,
       }),
-    [framework, collector, useErrorToTest, useFlowQa, useDemoVideo, useReturnConsole, useQaMcp, usePerfMedian, useWebviewBridgeMock, useA11yGate, pm, locale],
+    [
+      framework, collector, useErrorToTest, useFlowQa, useDemoVideo, useReturnConsole,
+      useQaMcp, usePerfMedian, useWebviewBridgeMock, useWebviewQaShell, useA11yGate, pm, locale,
+    ],
   );
+  const webviewShellSetup = resolved.webviewShellSetup;
 
   const handleCopy = async (id: string, text: string) => {
     try {
@@ -125,15 +139,35 @@ export function StackBuilder({ locale }: StackBuilderProps) {
               onCheckedChange={setUsePerfMedian}
             />
             <Switch
-              label={copy.qaOptions.webviewBridgeMock}
-              checked={useWebviewBridgeMock}
-              onCheckedChange={setUseWebviewBridgeMock}
-            />
-            <Switch
               label={copy.qaOptions.a11yGate}
               checked={useA11yGate}
               onCheckedChange={setUseA11yGate}
             />
+          </div>
+        </div>
+
+        <div className="control-block" role="group" aria-labelledby="webview-qa-heading">
+          <div className="control-block__title" id="webview-qa-heading">{copy.webviewQa.heading}</div>
+          <div className="switch-stack">
+            <Switch
+              label="WebView Bridge Mock"
+              hint={copy.webviewQa.mockHint}
+              checked={useWebviewBridgeMock}
+              onCheckedChange={setUseWebviewBridgeMock}
+            />
+            <Switch
+              label="WebView QA Shell"
+              hint={copy.webviewQa.shellHint}
+              checked={useWebviewQaShell}
+              onCheckedChange={setUseWebviewQaShell}
+            />
+          </div>
+          <div className="control-block__links">
+            {WEBVIEW_PACKAGES.map((pkg) => (
+              <a key={pkg.id} href={pkg.repoUrl} target="_blank" rel="noreferrer">
+                {pkg.id === 'webview-qa-shell' ? copy.webviewQa.shellDocs : copy.webviewQa.mockDocs}
+              </a>
+            ))}
           </div>
         </div>
 
@@ -188,33 +222,57 @@ export function StackBuilder({ locale }: StackBuilderProps) {
               </ul>
             </div>
 
-            <div className="output-block">
-              <div className="output-block__head">
-                <span className="output-block__title">{copy.installHeading}</span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleCopy('install', resolved.installCommand)}
-                >
-                  {copiedId === 'install' ? stageCopy.copied : stageCopy.copy}
-                </Button>
+            {resolved.installCommand && (
+              <div className="output-block">
+                <div className="output-block__head">
+                  <span className="output-block__title">{copy.installHeading}</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleCopy('install', resolved.installCommand)}
+                  >
+                    {copiedId === 'install' ? stageCopy.copied : stageCopy.copy}
+                  </Button>
+                </div>
+                <pre className="code-surface">{resolved.installCommand}</pre>
               </div>
-              <pre className="code-surface">{resolved.installCommand}</pre>
-            </div>
+            )}
 
-            <div className="output-block">
-              <div className="output-block__head">
-                <span className="output-block__title">{copy.wiringHeading}</span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleCopy('wiring', resolved.wiringSnippet)}
-                >
-                  {copiedId === 'wiring' ? stageCopy.copied : stageCopy.copy}
-                </Button>
+            {resolved.wiringSnippet && (
+              <div className="output-block">
+                <div className="output-block__head">
+                  <span className="output-block__title">{copy.wiringHeading}</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleCopy('wiring', resolved.wiringSnippet)}
+                  >
+                    {copiedId === 'wiring' ? stageCopy.copied : stageCopy.copy}
+                  </Button>
+                </div>
+                <pre className="code-surface">{resolved.wiringSnippet}</pre>
               </div>
-              <pre className="code-surface">{resolved.wiringSnippet}</pre>
-            </div>
+            )}
+
+            {webviewShellSetup && (
+              <div className="output-block">
+                <div className="output-block__head">
+                  <span className="output-block__title">{copy.webviewQa.setupHeading}</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`${copiedId === 'shell' ? stageCopy.copied : stageCopy.copy} · ${copy.webviewQa.setupHeading}`}
+                    onClick={() => handleCopy('shell', webviewShellSetup)}
+                  >
+                    {copiedId === 'shell' ? stageCopy.copied : stageCopy.copy}
+                  </Button>
+                </div>
+                <span className="output-block__note">{copy.webviewQa.setupHint}</span>
+                <pre className="code-surface code-surface--wrap">{webviewShellSetup}</pre>
+                <span className="output-block__note">{copy.webviewQa.launchHint}</span>
+                <pre className="code-surface code-surface--wrap">{WEBVIEW_SHELL_LAUNCH}</pre>
+              </div>
+            )}
 
             {resolved.skillCommand && (
               <div className="output-block">

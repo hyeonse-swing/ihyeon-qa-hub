@@ -195,7 +195,7 @@ async function startSyntheticTargetServer() {
 <body>
   <main>
     <h1>Canary Checkout</h1>
-    <p>Synthetic 11-package canary verification target.</p>
+    <p>Synthetic 12-package canary verification target.</p>
     <button type="button" id="confirm-btn">Confirm order</button>
     <div role="status" id="order-status">Ready to submit</div>
   </main>
@@ -547,7 +547,7 @@ async function runStep2Ett(rootDir, artifactsDir, belResult) {
   const profilePath = join(artifactsDir, 'canary-profile.json');
   const profile = {
     schemaVersion: 'error-to-test/profile-1',
-    name: '11-package canary profile',
+    name: '12-package canary profile',
     scenarios: [
       {
         id: 'canary-checkout-recovery',
@@ -1526,6 +1526,43 @@ async function runStep9A11y(rootDir, artifactsDir, targetUrl) {
   };
 }
 
+async function runStep10WebviewShell(rootDir) {
+  const name = '@ihyeon/webview-qa-shell';
+  const dir = await setupConsumer(rootDir, 'consumer-webview-shell', [`${name}@latest`]);
+  const pkg = await readInstalledPackageJson(dir, name);
+  const installed = await listInstalledPackages(dir);
+  assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [], `${name} must have 0 runtime dependencies`);
+  assert.deepEqual(installed, [name], 'Expected only the WebView QA Shell generator in node_modules');
+
+  const bin = await resolvePackageBinScript(dir, name, 'webview-qa-shell');
+  const version = await runNodeBin(bin, ['--version'], { cwd: dir });
+  assert.equal(version.stdout.trim(), pkg.version);
+  const help = await runNodeBin(bin, ['--help'], { cwd: dir });
+  assert.match(help.stdout, /webview-qa-shell init <new-directory>/);
+  await runNodeBin(bin, ['init', 'qa-shell'], { cwd: dir });
+
+  const projectDir = join(dir, 'qa-shell');
+  const project = JSON.parse(await readFile(join(projectDir, 'package.json'), 'utf8'));
+  assert.match(project.packageManager ?? '', /^pnpm@/);
+  for (const script of ['doctor', 'launch:ios', 'launch:android']) {
+    assert.ok(project.scripts?.[script], `Expected generated project script: ${script}`);
+  }
+  assert.ok((await stat(join(projectDir, 'pnpm-lock.yaml'))).isFile());
+  assert.ok(!existsSync(join(projectDir, 'node_modules')), 'init must leave dependency installation to the user');
+
+  log(`Step 10 passed: webview-qa-shell ${pkg.version} generated a standalone project`);
+  return {
+    version: pkg.version,
+    checks: {
+      zeroRuntimeDeps: true,
+      installedPackageCount: installed.length,
+      cliVersionMatches: true,
+      cliHelp: true,
+      generatedProjectWithLockfile: true,
+    },
+  };
+}
+
 async function main() {
   const startedAt = new Date().toISOString();
   const rootDir = await mkdtemp(join(tmpdir(), 'ihyeon-canary-e2e-'));
@@ -1547,6 +1584,7 @@ async function main() {
     const perf = await runStep7Perf(rootDir, artifactsDir, syntheticServer.url, webview.chromiumExecutablePath);
     const mcp = await runStep8Mcp(rootDir, bel, flow);
     const a11y = await runStep9A11y(rootDir, artifactsDir, syntheticServer.url);
+    const webviewShell = await runStep10WebviewShell(rootDir);
 
     const summary = {
       status: 'passed',
@@ -1561,6 +1599,7 @@ async function main() {
         '@ihyeon/demo-video': video.version,
         '@ihyeon/return-review-console': returns.version,
         '@ihyeon/webview-bridge-mock': webview.version,
+        '@ihyeon/webview-qa-shell': webviewShell.version,
         '@ihyeon/perf-median': perf.version,
         '@ihyeon/qa-mcp': mcp.version,
         '@ihyeon/a11y-gate': a11y.version,
@@ -1606,6 +1645,7 @@ async function main() {
         consumerPerf: perf.checks,
         consumerMcp: mcp.checks,
         consumerA11y: a11y.checks,
+        consumerWebviewShell: webviewShell.checks,
       },
     };
 

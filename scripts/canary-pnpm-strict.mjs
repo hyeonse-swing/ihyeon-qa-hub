@@ -23,6 +23,7 @@ const DIRECT_PACKAGES = [
   '@ihyeon/qa-mcp@latest',
   '@ihyeon/perf-median@latest',
   '@ihyeon/webview-bridge-mock@latest',
+  '@ihyeon/webview-qa-shell@latest',
   'react@19',
   'react-dom@19',
 ];
@@ -39,6 +40,7 @@ const EXPECTED_TOP_LEVEL = [
   '@ihyeon/qa-mcp',
   '@ihyeon/return-review-console',
   '@ihyeon/webview-bridge-mock',
+  '@ihyeon/webview-qa-shell',
   'react',
   'react-dom',
 ].sort();
@@ -141,7 +143,7 @@ async function main() {
       'utf8',
     );
 
-    log(`Installing all 11 @ihyeon packages with pnpm (strict isolated, no hoisting)`);
+    log('Installing all 12 @ihyeon packages with pnpm (strict isolated, no hoisting)');
     await runPnpm(['add', ...DIRECT_PACKAGES], { cwd: consumerDir });
 
     const topLevel = await listTopLevelPackages(consumerDir);
@@ -156,7 +158,7 @@ async function main() {
       versions[pkgName] = await readInstalledVersion(consumerDir, pkgName);
     }
 
-    log('Verifying CJS require() for all 11 packages + subpaths');
+    log('Verifying CJS require() for the 11 importable packages and their subpaths');
     await runCmd(
       process.execPath,
       [
@@ -210,7 +212,7 @@ async function main() {
       { cwd: consumerDir },
     );
 
-    log('Verifying ESM import for all 11 packages + subpaths');
+    log('Verifying ESM import for the 11 importable packages and their subpaths');
     await runCmd(
       process.execPath,
       [
@@ -273,6 +275,7 @@ async function main() {
       { bin: 'qa-mcp', pattern: /qa-mcp|usage/i },
       { bin: 'perf-median', pattern: /perf-median|usage/i },
       { bin: 'a11y-gate', pattern: /a11y-gate|usage/i },
+      { bin: 'webview-qa-shell', pattern: /webview-qa-shell init <new-directory>/ },
     ];
     const cliResults = {};
     for (const { bin, pattern } of cliChecks) {

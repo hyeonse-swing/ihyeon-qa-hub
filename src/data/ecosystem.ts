@@ -8,6 +8,7 @@ export type PackageId =
   | 'flow-qa'
   | 'perf-median'
   | 'webview-bridge-mock'
+  | 'webview-qa-shell'
   | 'a11y-gate'
   | 'demo-video'
   | 'return-review-console'
@@ -72,6 +73,16 @@ export interface LoopStep {
   outcome: { ko: string; en: string };
   tone: 'neutral' | 'fail' | 'pass';
 }
+
+const WEBVIEW_QA_SHELL_VERSION = '0.1.5';
+const WEBVIEW_QA_SHELL_INIT = `npx @ihyeon/webview-qa-shell@${WEBVIEW_QA_SHELL_VERSION} init qa-shell`;
+
+export const WEBVIEW_QA_SHELL_SETUP = [
+  WEBVIEW_QA_SHELL_INIT,
+  'cd qa-shell',
+  'pnpm install --frozen-lockfile',
+  'pnpm run doctor',
+].join('\n');
 
 export const PACKAGES: PackageInfo[] = [
   {
@@ -423,6 +434,40 @@ export const PACKAGES: PackageInfo[] = [
     statusLabel: { ko: '0 deps · 3 서브패스', en: '0 deps · 3 subpaths' },
   },
   {
+    id: 'webview-qa-shell',
+    name: '@ihyeon/webview-qa-shell',
+    shortName: 'webview-qa-shell',
+    version: WEBVIEW_QA_SHELL_VERSION,
+    stage: 'verify',
+    runtime: { ko: 'Node CLI · Expo Go (iOS/Android)', en: 'Node CLI · Expo Go (iOS/Android)' },
+    nodeRange: '>=22.13.0',
+    moduleFormat: 'ESM CLI',
+    directDeps: [],
+    peerDeps: [],
+    cliBin: 'webview-qa-shell',
+    contract: {
+      ko: '테스트 URL · 독립 Expo 프로젝트',
+      en: 'Test URL · Standalone Expo project',
+    },
+    role: {
+      ko: '네이티브 웹뷰 QA 프로젝트 생성기',
+      en: 'Native WebView QA project generator',
+    },
+    summary: {
+      ko: '런타임 의존성 없이 별도 Expo 프로젝트를 생성합니다. 로컬·스테이징 URL을 실제 iOS WKWebView나 Android WebView에서 열어 탐색, 로그, Safe Area 동작을 확인할 수 있습니다.',
+      en: 'Generates a standalone Expo project with zero CLI runtime dependencies. Open a local or staging URL in iOS WKWebView or Android WebView to inspect navigation, logs and safe-area behavior.',
+    },
+    compatibilityNotes: {
+      ko: '생성한 프로젝트에서 pnpm 10.11.0으로 의존성을 설치하고 doctor를 실행합니다. iOS는 macOS와 Xcode 시뮬레이터, Android는 Android SDK와 에뮬레이터, 두 플랫폼에는 Expo SDK 55와 호환되는 Expo Go가 필요합니다.',
+      en: 'Install the generated project with pnpm 10.11.0 and run doctor. Launch requires macOS and an Xcode simulator for iOS, or the Android SDK and an emulator for Android. Both require Expo Go compatible with Expo SDK 55.',
+    },
+    skillPath: null,
+    npmUrl: 'https://www.npmjs.com/package/@ihyeon/webview-qa-shell',
+    repoUrl: 'https://github.com/hyeonse-swing/webview-qa-shell',
+    sampleCommand: WEBVIEW_QA_SHELL_INIT,
+    statusLabel: { ko: '런타임 의존성 0개', en: '0 runtime deps' },
+  },
+  {
     id: 'a11y-gate',
     name: '@ihyeon/a11y-gate',
     shortName: 'a11y-gate',
@@ -532,7 +577,7 @@ export const PIPELINE_STAGES: PipelineStage[] = [
       ko: '브라우저·모바일과 크로스 환경 여정을 실행하고 분기 단계를 비교합니다',
       en: 'Run web, mobile and cross-environment journeys and compare exact step diffs',
     },
-    packages: ['flow-qa', 'perf-median', 'webview-bridge-mock', 'a11y-gate'],
+    packages: ['flow-qa', 'perf-median', 'webview-bridge-mock', 'webview-qa-shell', 'a11y-gate'],
     description: {
       ko: 'Flow QA는 검토된 스위트 해시와 명시적 assertion을 검사한 뒤 웹·모바일 대상이나 여러 환경을 오가는 journey(--record)를 실행합니다. 두 보고서에서 첫 분기 단계를 비교하고, Demo Video에 넘길 suite.json과 qa-report.json을 남깁니다.',
       en: 'Flow QA checks suite hashes and assertions before running web, mobile or cross-environment journeys (--record). It compares step-level diffs and saves suite.json and qa-report.json for optional MP4 replay.',
@@ -839,7 +884,7 @@ export const UI_COPY = {
     hero: {
       title: '브라우저 오류에서 회귀·성능·웹뷰·접근성·MCP 자동화까지',
       subtitle:
-        '열한 개의 @ihyeon npm 패키지와 Chrome·Firefox MV3 DevTools 확장은 각각 독립적으로 동작하며, 원할 때 공유 JSON 계약으로 오류 수집·회귀 검증·성능 게이트·웹뷰 모킹·WCAG 접근성 게이트·영상 리플레이·AI MCP까지 이어집니다.',
+        '열두 개의 @ihyeon npm 패키지와 Chrome·Firefox MV3 DevTools 확장을 소개합니다. 오류 수집, 회귀·성능·접근성 검사, 웹뷰 브리지 모킹과 네이티브 웹뷰 테스트, 영상 리플레이, MCP에 필요한 도구를 골라 쓸 수 있습니다.',
       cta: '호환 구성 만들기',
     },
     stage: {
@@ -854,7 +899,7 @@ export const UI_COPY = {
     builder: {
       heading: '단독 사용 또는 필요한 단계만 조합하기',
       intro:
-        '열한 개 패키지 모두 단독으로 동작합니다. 필요한 도구만 켜고 끄면 독립 실행이나 선택적 연계에 맞는 버전, Node.js 기준, 시스템 요구 사항과 설치 명령을 계산합니다.',
+        '열두 개 패키지 중 필요한 도구를 선택하면 버전, Node.js 기준, 시스템 요구 사항과 설치 명령을 확인할 수 있습니다.',
       frameworkLabel: '오류 수집 SDK 환경',
       frameworkOptions: {
         none: '사용 안 함 (QA · 녹화 도구만 단독 사용)',
@@ -874,8 +919,17 @@ export const UI_COPY = {
         returnConsole: 'Return Desk · 통합 CI 참조 콘솔 (단독 가능)',
         qaMcp: 'QA MCP · AI 에이전트용 stdio MCP 서버 (9종 도구 · 7종 선택 peer)',
         perfMedian: 'Perf Median · N회 Lighthouse 중앙값·전송량 회귀 게이트 (단독 가능)',
-        webviewBridgeMock: 'WebView Bridge Mock · 0 deps iOS/Android/RN 브리지 모킹 & 인스펙터',
         a11yGate: 'A11y Gate · Light/Dark·Desktop/Mobile WCAG 2.0/2.1 접근성 회귀 게이트 (단독 가능)',
+      },
+      webviewQa: {
+        heading: '웹뷰 QA',
+        mockHint: '브라우저와 Playwright에서 네이티브 브리지 응답을 모킹합니다.',
+        shellHint: '독립 Expo 프로젝트를 만들어 실제 iOS·Android 웹뷰에서 URL을 엽니다.',
+        mockDocs: 'WebView Bridge Mock 문서',
+        shellDocs: 'WebView QA Shell 문서',
+        setupHeading: 'WebView QA Shell 프로젝트 만들기',
+        setupHint: '새 폴더를 만들 위치에서 실행하세요.',
+        launchHint: '테스트할 URL로 바꾸고 대상 플랫폼의 명령을 실행하세요.',
       },
       pmLabel: '패키지 매니저',
       compatSummary: '호환성 점검 결과',
@@ -889,15 +943,15 @@ export const UI_COPY = {
       emptySelection: '최소 한 개 이상의 패키지를 선택해 주세요.',
     },
     matrix: {
-      heading: '열한 개 npm 패키지 호환성 매트릭스',
+      heading: '열두 개 npm 패키지 호환성 매트릭스',
       intro:
         '각 패키지의 최신 공개 버전, 런타임 요구 사항과 공유 계약을 한 표에서 확인합니다. 행을 선택하면 의존 관계와 CLI, 내장 스킬 경로가 열립니다.',
       filterLabel: '단계 필터',
       filters: {
-        all: '전체 11종',
+        all: '전체 12종',
         capture: '수집 (3)',
         triage: '후보 생성 (1)',
-        verify: '실행 · 성능 · 웹뷰 · A11y (4)',
+        verify: '실행 · 성능 · 웹뷰 · A11y (5)',
         replay: 'MP4 리플레이 (1)',
         reference: '통합 검증 (1)',
         agent: 'AI MCP (1)',
@@ -925,7 +979,7 @@ export const UI_COPY = {
     contracts: {
       heading: '패키지 버전이 달라도 이어지는 여섯 가지 호환 계약',
       intro:
-        '열한 개 패키지와 Chrome·Firefox MV3 확장이 독립적으로 업데이트되어도 전체 QA·성능·웹뷰·접근성·영상·MCP 루프가 깨지지 않도록 JSON 계약과 해시·지문 검증을 고정했습니다.',
+        '열두 개 패키지와 Chrome·Firefox MV3 확장은 각각 릴리스됩니다. 도구끼리 결과를 주고받을 때는 버전이 있는 JSON 계약과 해시·지문으로 호환성을 확인합니다.',
     },
     validator: {
       heading: '로컬 JSON 계약 검증기',
@@ -1028,7 +1082,7 @@ export const UI_COPY = {
     hero: {
       title: 'One compatible loop from browser error to QA, perf, WebView, a11y & MCP',
       subtitle:
-        'Each of the eleven @ihyeon npm packages and the Chrome & Firefox MV3 DevTools extension works independently on its own, and connects through shared JSON contracts for capture, triage, regression, performance, WebView mocking, WCAG a11y gating, MP4 replay and stdio MCP.',
+        'Explore twelve @ihyeon npm packages and the Chrome and Firefox MV3 DevTools extension. Choose from error capture, regression, performance and accessibility checks, WebView bridge mocking and native WebView testing, MP4 replay, and MCP.',
       cta: 'Build compatible stack',
     },
     stage: {
@@ -1043,7 +1097,7 @@ export const UI_COPY = {
     builder: {
       heading: 'Use any package standalone, or combine only what you need',
       intro:
-        'All eleven packages run independently with no lock-in. Toggle individual tools to calculate compatible versions, Node.js baselines, system binaries, install commands and standalone or linked setup.',
+        'Choose from twelve packages to see compatible versions, Node.js baselines, system prerequisites and setup commands.',
       frameworkLabel: 'Browser error SDK setup',
       frameworkOptions: {
         none: 'None (use QA or recording tools standalone)',
@@ -1063,8 +1117,17 @@ export const UI_COPY = {
         returnConsole: 'Return Desk · End-to-end CI reference (works standalone)',
         qaMcp: 'QA MCP · Local stdio MCP server for Claude, Codex & Antigravity (9 tools · 7 optional peers)',
         perfMedian: 'Perf Median · N-run Lighthouse median & asset transfer regression gate',
-        webviewBridgeMock: 'WebView Bridge Mock · 0-dep iOS/Android/RN bridge mock & Dev Inspector',
         a11yGate: 'A11y Gate · Light/Dark & Desktop/Mobile WCAG 2.0/2.1 accessibility regression gate',
+      },
+      webviewQa: {
+        heading: 'WebView QA',
+        mockHint: 'Mock native bridge replies in a browser or Playwright.',
+        shellHint: 'Generate an Expo project to open a URL inside a real iOS or Android WebView.',
+        mockDocs: 'WebView Bridge Mock docs',
+        shellDocs: 'WebView QA Shell docs',
+        setupHeading: 'Create a WebView QA Shell project',
+        setupHint: 'Run from the parent directory for your new project.',
+        launchHint: 'Replace the example URL and run the command for your platform.',
       },
       pmLabel: 'Package manager',
       compatSummary: 'Compatibility check',
@@ -1078,15 +1141,15 @@ export const UI_COPY = {
       emptySelection: 'Select at least one package to generate a setup.',
     },
     matrix: {
-      heading: 'Eleven-package compatibility matrix',
+      heading: 'Twelve-package compatibility matrix',
       intro:
         'Inspect current npm versions, runtime baselines and shared contracts in one table. Select any row to inspect dependencies, CLI binaries and bundled skill paths.',
       filterLabel: 'Stage filter',
       filters: {
-        all: 'All 11 packages',
+        all: 'All 12 packages',
         capture: 'Capture (3)',
         triage: 'Triage (1)',
-        verify: 'Verify · Perf · WebView · A11y (4)',
+        verify: 'Verify · Perf · WebView · A11y (5)',
         replay: 'MP4 replay (1)',
         reference: 'Reference (1)',
         agent: 'AI MCP (1)',
@@ -1114,7 +1177,7 @@ export const UI_COPY = {
     contracts: {
       heading: 'Six contracts that keep independent releases compatible',
       intro:
-        'All eleven packages and the Chrome & Firefox MV3 extension release on their own cadence while staying interoperable through versioned event, review, step-diff, replay, MCP, performance median, WebView timeline and WCAG a11y baseline contracts.',
+        'The twelve packages and the Chrome and Firefox MV3 extension release independently. Where tools exchange artifacts, versioned JSON contracts, hashes and fingerprints verify compatibility.',
     },
     validator: {
       heading: 'Local JSON Contract Validator',
