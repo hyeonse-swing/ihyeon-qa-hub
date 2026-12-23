@@ -56,6 +56,21 @@ export function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  useEffect(() => {
+    // Vite's initial HTML has no fragment targets. React mounts them after navigation.
+    const focusFragment = () => {
+      const fragment = window.location.hash.slice(1);
+      if (!fragment) return;
+      const target = document.getElementById(fragment);
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    };
+    focusFragment();
+    window.addEventListener('hashchange', focusFragment);
+    return () => window.removeEventListener('hashchange', focusFragment);
+  }, []);
+
   const chooseLocale = (next: Locale) => {
     setLocale(next);
     try {
@@ -150,8 +165,8 @@ export function App() {
         </div>
       </header>
 
-      <main id="top">
-        <section id="pipeline" className="hero-band">
+      <main id="top" tabIndex={-1}>
+        <section id="pipeline" className="hero-band" tabIndex={-1}>
           <div className="hero-header">
             <h1 className="hero-title">{copy.hero.title}</h1>
             <p className="hero-subtitle">{copy.hero.subtitle}</p>
@@ -225,14 +240,14 @@ export function App() {
                             {copiedCmd ? copy.stage.copied : copy.stage.copy}
                           </button>
                         </div>
-                        <pre className="code-surface code-surface--on-about code-surface--wrap">
+                        <pre className="code-surface code-surface--on-about">
                           {stage.command}
                         </pre>
                       </div>
 
                       <div className="console-block">
                         <div className="console-label">{stage.artifactTitle}</div>
-                        <pre className="code-surface code-surface--on-about">
+                        <pre className="code-surface code-surface--on-about" tabIndex={0}>
                           {stage.artifactCode}
                         </pre>
                       </div>
@@ -246,7 +261,7 @@ export function App() {
           </div>
         </section>
 
-        <section id="builder" className="section section--surface">
+        <section id="builder" className="section section--surface" tabIndex={-1}>
           <div className="section__inner">
             <div className="section-head">
               <h2>{copy.builder.heading}</h2>
@@ -256,7 +271,7 @@ export function App() {
           </div>
         </section>
 
-        <section id="matrix" className="section">
+        <section id="matrix" className="section" tabIndex={-1}>
           <div className="section__inner">
             <div className="section-head">
               <h2>{copy.matrix.heading}</h2>
@@ -266,7 +281,7 @@ export function App() {
           </div>
         </section>
 
-        <section id="contracts" className="section section--surface">
+        <section id="contracts" className="section section--surface" tabIndex={-1}>
           <div className="section__inner">
             <div className="section-head">
               <h2>{copy.contracts.heading}</h2>
@@ -286,7 +301,7 @@ export function App() {
           </div>
         </section>
 
-        <section id="validator" className="section">
+        <section id="validator" className="section" tabIndex={-1}>
           <div className="section__inner">
             <div className="section-head">
               <h2>{copy.validator.heading}</h2>
@@ -296,7 +311,7 @@ export function App() {
           </div>
         </section>
 
-        <section id="walkthrough" className="section section--accent">
+        <section id="walkthrough" className="section section--accent" tabIndex={-1}>
           <div className="section__inner">
             <div className="section-head">
               <h2>{copy.walkthrough.heading}</h2>
@@ -314,7 +329,7 @@ export function App() {
                     <p>{item.detail[locale]}</p>
                   </div>
                   <div className="loop-evidence">
-                    <pre className="code-surface code-surface--on-about code-surface--wrap">
+                    <pre className="code-surface code-surface--on-about">
                       {item.command}
                     </pre>
                     <div

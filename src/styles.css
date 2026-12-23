@@ -33,7 +33,8 @@ body {
   overflow-x: clip;
 }
 
-section[id] {
+section[id],
+#webview-qa-heading {
   scroll-margin-top: 72px;
 }
 
@@ -123,12 +124,16 @@ a:hover {
   width: 24px;
   height: 24px;
   display: block;
+  flex: none;
 }
 
 .site-nav {
   display: flex;
   align-items: center;
-  gap: calc(var(--space-5) * var(--space-factor));
+  flex-wrap: wrap;
+  justify-content: center;
+  min-width: 0;
+  gap: var(--space-1) calc(var(--space-5) * var(--space-factor));
 }
 
 .site-nav__link {
@@ -553,9 +558,17 @@ a:hover {
   font-size: var(--text-sm);
   line-height: 1.55;
   color: var(--ink);
-  overflow-x: auto;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
+}
+
+.code-surface:focus-visible {
+  outline-offset: -3px;
+}
+
+.code-surface--on-about:focus-visible {
+  outline-color: var(--about-ink);
 }
 
 .code-surface--on-about {
@@ -574,11 +587,6 @@ a:hover {
   }
 }
 
-.code-surface--wrap {
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
 .handoff-bar {
   max-width: 100%;
   padding: 10px 14px;
@@ -588,7 +596,7 @@ a:hover {
   font-family: var(--hub-mono);
   font-size: var(--text-sm);
   color: var(--about-ink);
-  overflow-x: auto;
+  overflow-wrap: anywhere;
 }
 
 .console-gate {
@@ -678,7 +686,7 @@ a:hover {
   font-size: var(--text-base);
   font-weight: 600;
   color: var(--ink);
-  margin-bottom: 12px;
+  margin: 0 0 12px;
 }
 
 .control-block__links {
@@ -991,7 +999,7 @@ a:hover {
   font-family: var(--hub-mono);
   font-size: var(--text-sm);
   color: var(--ink);
-  overflow-x: auto;
+  overflow-wrap: anywhere;
 }
 
 /* Local JSON Contract Validator */
@@ -1491,11 +1499,16 @@ a:hover {
 @media (max-width: 640px) {
   .site-header__inner {
     gap: 8px;
+    padding-inline: min(var(--gutter), 12px);
   }
 
   .brand-mark {
     font-size: 1.05rem;
     gap: 8px;
+    flex-shrink: 1;
+    min-width: 0;
+    line-height: 1.15;
+    white-space: normal;
   }
 
   .header-theme-desktop {

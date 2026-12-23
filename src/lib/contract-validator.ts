@@ -1542,6 +1542,17 @@ function validatePerfMedianReport(
             'Each run sample must be an object.',
           ),
         });
+      } else if (isPlainObject(run.vitals)) {
+        for (const key of ['fcpMs', 'lcpMs']) {
+          const value = run.vitals[key];
+          if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+            errors.push({
+              code: 'INVALID_PERF_RUN_PAINT',
+              path: `$.runs[${idx}].vitals.${key}`,
+              message: msg(locale, `${key} 측정값은 0보다 커야 합니다.`, `${key} must be a positive measured time.`),
+            });
+          }
+        }
       }
     });
 
@@ -1656,14 +1667,15 @@ function validatePerfMedianReport(
       const vitalKeys = ['fcpMs', 'lcpMs', 'tbtMs', 'cls', 'speedIndexMs'] as const;
       for (const key of vitalKeys) {
         const medianVal = readMedianNumber(summary.vitals[key]);
-        if (medianVal === null || medianVal < 0) {
+        const paint = key === 'fcpMs' || key === 'lcpMs';
+        if (medianVal === null || medianVal < 0 || (paint && medianVal === 0)) {
           errors.push({
             code: 'INVALID_PERF_VITAL_MEDIAN',
             path: `$.summary.vitals.${key}.median`,
             message: msg(
               locale,
-              `summary.vitals.${key}.median은 0 이상의 유한한 숫자여야 합니다.`,
-              `summary.vitals.${key}.median must be a non-negative finite number.`,
+              `summary.vitals.${key}.median은 0 ${paint ? '초과' : '이상'}의 유한한 숫자여야 합니다.`,
+              `summary.vitals.${key}.median must be a ${paint ? 'positive' : 'non-negative'} finite number.`,
             ),
           });
         } else if (key === 'lcpMs') {
@@ -2125,7 +2137,10 @@ function validateWebviewBridgeTimeline(
 function a11yTargetKey(item: PlainObject): string | null {
   const { route, theme, viewport } = item;
   if (!isNonEmptyString(route) || typeof theme !== 'string' || !VALID_A11Y_THEMES.has(theme) || !isNonEmptyString(viewport)) return null;
-  return JSON.stringify([route, theme, viewport]);
+  const { width, height } = item;
+  if (typeof width !== 'number' || !Number.isInteger(width) || width <= 0 ||
+      typeof height !== 'number' || !Number.isInteger(height) || height <= 0) return null;
+  return JSON.stringify([route, theme, viewport, width, height]);
 }
 
 function parseA11yExpirationMs(expiresAt: string): number | null {
@@ -2298,7 +2313,8 @@ function validateA11yReport(
           !isNonEmptyString(target.route) ||
           !isNonEmptyString(target.theme) ||
           !VALID_A11Y_THEMES.has(target.theme) ||
-          !isNonEmptyString(target.viewport)
+          !isNonEmptyString(target.viewport) ||
+          (target.evaluatedRules !== undefined && (!Array.isArray(target.evaluatedRules) || !target.evaluatedRules.every(isNonEmptyString)))
         ) {
           errors.push({
             code: 'INVALID_A11Y_TARGETS',
@@ -3167,9 +3183,19 @@ export function validateContractPair(
       const vitals = isPlainObject(summary.vitals) ? summary.vitals : null;
       const transfer = isPlainObject(summary.transferBytes) ? summary.transferBytes : null;
 
+      const missingMetric = (field: string) => {
+        pairErrors.push({
+          code: 'PAIR_BUDGET_UNMEASURED',
+          path: `budget.json$.${field}`,
+          message: msg(locale,
+            `${field} 기준을 확인할 측정값이 없습니다. 해당 지표를 다시 측정하세요.`,
+            `Cannot evaluate ${field} because the metric was not measured.`),
+        });
+      };
       const checkMin = (field: string, actual: number | null, unit: string) => {
         const limit = budget[field];
-        if (typeof limit !== 'number' || !Number.isFinite(limit) || actual === null) return;
+        if (typeof limit !== 'number' || !Number.isFinite(limit)) return;
+        if (actual === null) return missingMetric(field);
         if (actual < limit) {
           pairErrors.push({
             code: 'PAIR_BUDGET_VIOLATION',
@@ -3187,7 +3213,8 @@ export function validateContractPair(
 
       const checkMax = (field: string, actual: number | null, unit: string) => {
         const limit = budget[field];
-        if (typeof limit !== 'number' || !Number.isFinite(limit) || actual === null) return;
+        if (typeof limit !== 'number' || !Number.isFinite(limit)) return;
+        if (actual === null) return missingMetric(field);
         if (actual > limit) {
           pairErrors.push({
             code: 'PAIR_BUDGET_VIOLATION',
@@ -3378,17 +3405,21 @@ export function validateContractPair(
         });
       });
 
-      const scannedTargets = new Set<string>();
+      const evaluatedRules = new Map<string, Set<string>>();
       if (Array.isArray(parsedReport.data.targets)) {
         for (const target of parsedReport.data.targets) {
-          const key = isPlainObject(target) ? a11yTargetKey(target) : null;
-          if (key !== null) scannedTargets.add(key);
+          if (!isPlainObject(target)) continue;
+          const key = a11yTargetKey(target);
+          if (key === null || !Array.isArray(target.evaluatedRules) || !target.evaluatedRules.every(isNonEmptyString)) continue;
+          const rules = evaluatedRules.get(key) ?? new Set<string>();
+          for (const rule of target.evaluatedRules) rules.add(rule);
+          evaluatedRules.set(key, rules);
         }
       }
       for (const entry of baselineEntries) {
         if (!isNonEmptyString(entry.fingerprint) || seenCurrent.has(entry.fingerprint)) continue;
         const key = a11yTargetKey(entry);
-        if (key !== null && scannedTargets.has(key)) {
+        if (key !== null && isNonEmptyString(entry.ruleId) && evaluatedRules.get(key)?.has(entry.ruleId)) {
           resolvedCount += 1;
           matchedIds.push(`resolved:${entry.fingerprint}`);
         } else {

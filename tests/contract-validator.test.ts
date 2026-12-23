@@ -897,6 +897,7 @@ function makeA11yReport(overrides: Record<string, unknown> = {}): Record<string,
         viewport: 'desktop',
         width: 1280,
         height: 800,
+        evaluatedRules: ['image-alt'],
         violationCount: 0,
         passesCount: 35,
         incompleteCount: 0,
@@ -1108,7 +1109,7 @@ test('validates a11y-gate/baseline-1 in EN and KO, warns on expired waivers, and
 });
 
 test('only the exact route, theme and viewport actually scanned can resolve a baseline entry', () => {
-  const target = { route: '/checkout', theme: 'dark', viewport: 'desktop' };
+  const target = { route: '/checkout', theme: 'dark', viewport: 'desktop', width: 1280, height: 800 };
   const entries = [
     { ...target, fingerprint: 'fixed' },
     { ...target, route: '/', fingerprint: 'other-route' },
@@ -1118,7 +1119,12 @@ test('only the exact route, theme and viewport actually scanned can resolve a ba
   const baseline = JSON.stringify({
     schemaVersion: 'a11y-gate/baseline-1', generatedAt: '2026-12-21T00:00:00Z', entries,
   });
-  const current = JSON.stringify(makeA11yReport({ targets: [target] }));
+  const covered = { ...target, evaluatedRules: ['button-name'] };
+  for (const sample of [target, { ...covered, width: 980 }, { ...covered, evaluatedRules: ['image-alt'] }]) {
+    const partial = validateContractPair(JSON.stringify(makeA11yReport({ targets: [sample] })), baseline, 'en');
+    assert.match(partial.summary, /0 resolved, 4 unscanned/);
+  }
+  const current = JSON.stringify(makeA11yReport({ targets: [covered] }));
   const result = validateContractPair(current, baseline, 'en');
   assert.equal(result.valid, true);
   assert.match(result.summary, /1 resolved, 3 unscanned/);
@@ -1196,6 +1202,7 @@ test('cross-contract pair check a11y-report+baseline flags new violations and ex
       },
       {
         fingerprint: 'fp_resolved_00',
+        width: 1280, height: 800,
         route: '/',
         theme: 'light',
         viewport: 'desktop',
@@ -1286,4 +1293,24 @@ test('cross-contract pair check a11y-report+baseline flags new violations and ex
   assert.equal(failKoReversed.errors.some((e) => e.code === 'PAIR_A11Y_NEW_VIOLATION'), true);
   assert.match(failKoReversed.summary, /접근성 회귀 게이트 실패/);
   assert.match(failKoReversed.summary, /신규 위반 2건 · 만료 면제 1건/);
+});
+
+test('an unmeasured threshold fails in both languages and zero paint is invalid', () => {
+  const report = makePerfReport();
+  const summary = report.summary as Record<string, Record<string, unknown>>;
+  summary.scores!.accessibility = null;
+  const budget = JSON.stringify({ schemaVersion: 'perf-median/budget-1', minAccessibilityScore: 90, maxImageTransferKB: 100 });
+  const raw = JSON.stringify(report);
+  for (const result of [validateContractPair(raw, budget, 'en'), validateContractPair(budget, raw, 'ko')]) {
+    assert.equal(result.valid, false);
+    assert.equal(result.matchedIds.length, 0);
+    assert.equal(result.errors.filter(error => error.code === 'PAIR_BUDGET_UNMEASURED').length, 2);
+  }
+  for (const key of ['lcpMs', 'fcpMs']) {
+    const bad = makePerfReport({ runs: [{ vitals: { fcpMs: 500, lcpMs: 1100, [key]: 0 } }] });
+    const metrics = bad.summary as Record<string, Record<string, { median: number }>>;
+    metrics.vitals![key]!.median = 0;
+    const result = validateContractPair(JSON.stringify(bad), budget, 'en');
+    assert.equal(result.primary.errors.filter(error => error.path?.includes(key)).length, 2);
+  }
 });

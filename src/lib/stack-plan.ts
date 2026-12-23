@@ -29,9 +29,42 @@ export interface StackPlan {
   peerConstraint: string;
   installCommand: string;
   wiringSnippet: string;
+  workflowCommand: string;
   webviewShellSetup: string | null;
   skillCommand: string | null;
   includedList: IncludedPackage[];
+}
+
+type NodeVersion = [major: number, minor: number, patch: number];
+
+function compareVersions(a: NodeVersion, b: NodeVersion): number {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+}
+
+// The catalog uses disjunctions of caret ranges and inclusive minimums from npm engines.
+function commonNodeRanges(ranges: string[]): string[] {
+  let intervals: { min: NodeVersion; upperMajor: number }[] = [
+    { min: [0, 0, 0], upperMajor: Infinity },
+  ];
+  for (const range of ranges) {
+    const allowed = range.split(' || ').map((part) => {
+      const match = /^(\^|>=)([1-9]\d*)\.(\d+)\.(\d+)$/.exec(part);
+      if (!match) throw new Error(`Unsupported Node requirement: ${part}`);
+      const min: NodeVersion = [Number(match[2]), Number(match[3]), Number(match[4])];
+      return { min, upperMajor: match[1] === '^' ? min[0] + 1 : Infinity };
+    });
+    intervals = intervals.flatMap((current) =>
+      allowed
+        .map((next) => ({
+          min: compareVersions(current.min, next.min) >= 0 ? current.min : next.min,
+          upperMajor: Math.min(current.upperMajor, next.upperMajor),
+        }))
+        .filter(({ min, upperMajor }) => min[0] < upperMajor),
+    );
+  }
+  return intervals.map(({ min, upperMajor }) =>
+    upperMajor === Infinity ? `>=${min.join('.')}` : `^${min.join('.')}`,
+  );
 }
 
 export function buildStackPlan(options: StackOptions): StackPlan {
@@ -93,34 +126,31 @@ export function buildStackPlan(options: StackOptions): StackPlan {
   }
 
   const usesSelfHostedCollector = framework !== 'none' && collector === 'selfHosted';
-  const nodeBaseline =
-    useDemoVideo && useFlowQa
-      ? 'Node 24.22.3 LTS (or ^22.22.3 / >=26.13.1)'
-      : useDemoVideo
-        ? 'Node 24.22.3 LTS (or ^22.13.0 / >=26.13.1)'
-        : useFlowQa
-          ? 'Node 24.22.3 LTS (or ^22.22.3 / ^24.8.0 / >=26.0.0)'
-          : useErrorToTest || useQaMcp || usePerfMedian || useWebviewBridgeMock || useA11yGate
-            ? usePerfMedian
-              ? 'Node 24.22.3 LTS (or ^22.19.0 / ^24.0.0 / >=26.0.0)'
-              : 'Node 24.22.3 LTS (or ^22.13.0 / ^24.0.0 / >=26.0.0)'
-            : useReturnConsole || (useWebviewQaShell && !usesSelfHostedCollector)
-              ? 'Node >=22.13.0 (24.22.3 LTS recommended)'
-              : usesSelfHostedCollector
-                ? 'Node 24.22.3 LTS for SQLite collector'
-                : framework !== 'none'
-                  ? 'Browser ESM/CJS (any Node for build)'
-                  : locale === 'ko'
-                    ? '선택된 패키지 없음'
-                    : 'No package selected';
+  const includedList = PACKAGES.filter(
+    (pkg) =>
+      appPkgs.includes(pkg.name) ||
+      devPkgs.includes(pkg.name) ||
+      autoDeps.includes(pkg.name) ||
+      (useWebviewQaShell && pkg.id === 'webview-qa-shell'),
+  ).map((pkg) => ({
+    ...pkg,
+    isAuto: autoDeps.includes(pkg.name),
+  }));
+  const nodeRanges = includedList.map((pkg) => pkg.nodeRange);
+  if (usesSelfHostedCollector) {
+    nodeRanges.push('^22.22.3 || ^24.22.3 || >=26.0.0');
+  }
+  const nodeBaseline = includedList.length > 0
+    ? `Node ${commonNodeRanges(nodeRanges).join(' || ')}`
+    : locale === 'ko' ? '선택된 패키지 없음' : 'No package selected';
 
   const prereqs: string[] = [];
   if (framework === 'react') {
     prereqs.push('react >=18 <20');
   }
-  if (useDemoVideo) {
-    prereqs.push('Chromium + FFmpeg (libx264) + FFprobe');
-  }
+  if (useFlowQa || useDemoVideo || useA11yGate) prereqs.push('Chromium');
+  if (usePerfMedian) prereqs.push('Chrome / Chromium (Lighthouse)');
+  if (useDemoVideo) prereqs.push('FFmpeg (libx264) + FFprobe (MP4)');
   if (useWebviewQaShell) {
     prereqs.push(
       locale === 'ko'
@@ -135,17 +165,19 @@ export function buildStackPlan(options: StackOptions): StackPlan {
         ? '추가 프레임워크·시스템 제약 없음'
         : 'No extra framework or system prerequisite';
 
-  const addCmd = pm === 'npm' ? 'npm install' : 'pnpm add';
-  const addDevCmd = pm === 'npm' ? 'npm install -D' : 'pnpm add -D';
+  const addCmd = pm === 'npm' ? 'npm install --save-exact' : 'pnpm add --save-exact';
   const execPrefix = pm === 'npm' ? 'npx --no-install' : 'pnpm exec';
-  const runPrefix = pm === 'npm' ? 'npx' : 'pnpm exec';
+  const pinnedPackages = (names: string[]) => includedList
+    .filter((pkg) => names.includes(pkg.name))
+    .map(({ name, version }) => `${name}@${version}`)
+    .join(' ');
 
   const installLines: string[] = [];
   if (appPkgs.length > 0) {
-    installLines.push(`${addCmd} ${appPkgs.join(' ')}`);
+    installLines.push(`${addCmd} ${pinnedPackages(appPkgs)}`);
   }
   if (devPkgs.length > 0) {
-    installLines.push(`${addDevCmd} ${devPkgs.join(' ')}`);
+    installLines.push(`${addCmd} -D ${pinnedPackages(devPkgs)}`);
   }
   if (useFlowQa) {
     installLines.push(`${execPrefix} flow-qa browser install`);
@@ -200,77 +232,89 @@ import { validateEventBatch, type ErrorEventRecord } from '@ihyeon/browser-error
     );
   }
 
+  const workflowParts: string[] = [];
   if (useErrorToTest) {
     if (framework === 'none') {
-      wiringParts.push(
-        `# Standalone Error to Test from a pasted error message (no SDK required)
-${runPrefix} error-to-test analyze \\
+      workflowParts.push(
+        `${locale === 'ko' ? '# 붙여 넣은 오류 메시지에서 후보 만들기' : '# Create candidates from a pasted error message'}
+${execPrefix} error-to-test analyze \\
   --error "TypeError: item is undefined" \\
   --page /items --runtime browser \\
   --out .qa/analysis
-${runPrefix} error-to-test review .qa/analysis --out .qa/reviewed`,
+${execPrefix} error-to-test review .qa/analysis --out .qa/review`,
       );
     } else {
-      wiringParts.push(
-        `# Analyze exported Browser Error Log JSON and review locally
-${runPrefix} error-to-test analyze --input captured.json --out .qa/analysis
-${runPrefix} error-to-test review .qa/analysis --input captured.json --out .qa/reviewed`,
+      workflowParts.push(
+        `${locale === 'ko' ? '# 수집기에서 내보낸 captured.json으로 후보를 만들고 검토' : '# Analyze and review captured.json exported by your collector'}
+${execPrefix} error-to-test analyze --input captured.json --out .qa/analysis
+${execPrefix} error-to-test review .qa/analysis --input captured.json --out .qa/review`,
       );
     }
   }
 
   if (useFlowQa) {
     if (!useErrorToTest) {
-      wiringParts.push(
+      workflowParts.push(
         `# Standalone Flow QA (local UI demo or cross-environment recorded journey)
-${runPrefix} flow-qa ui --demo
-${runPrefix} flow-qa journey ./suite.json --record --out ./saved-run`,
+${execPrefix} flow-qa ui --demo
+${execPrefix} flow-qa journey ./suite.json --record --out ./saved-run`,
       );
     } else {
-      wiringParts.push(
-        `# Run reviewed Flow QA suite and compare runs step-by-step
-${runPrefix} flow-qa run --workspace .qa/reviewed/workspace --require-pass
-${runPrefix} flow-qa compare .flowqa/runs/run-a .flowqa/runs/run-b --workspace .qa/reviewed/workspace`,
+      workflowParts.push(
+        `${locale === 'ko' ? '# 검토 UI로 확정한 번들 경로와 실행할 서비스 주소로 바꾸세요.' : '# Set the confirmed bundle path from the review UI and your running service URL.'}
+REVIEWED=".qa/review/reviewed-YOUR_REVIEW_ID"
+QA_URL="https://staging.example.com"
+${execPrefix} error-to-test readiness "$REVIEWED"
+${execPrefix} error-to-test prepare-run "$REVIEWED" --out .qa/workspace
+${execPrefix} flow-qa validate cases/error-to-test.json --workspace .qa/workspace
+${execPrefix} flow-qa connect preview --url "$QA_URL" --workspace .qa/workspace
+${execPrefix} flow-qa run cases/error-to-test.json --target preview --workspace .qa/workspace
+
+${locale === 'ko' ? '# Flow QA가 출력한 qa-report.json의 상위 디렉터리로 바꾸세요.' : '# Set the directory containing the qa-report.json that Flow QA printed.'}
+RUN_DIR=".qa/workspace/.flowqa/runs/YOUR_RUN_ID"
+${execPrefix} error-to-test link-run "$REVIEWED" --report "$RUN_DIR/qa-report.json"
+${execPrefix} error-to-test results "$REVIEWED" --require-pass`,
       );
     }
   }
 
   if (useDemoVideo) {
     if (useFlowQa) {
-      wiringParts.push(
-        `# Validate saved two-file Flow QA run and render captioned H.264 MP4
-${runPrefix} demo-video replay ./saved-run --case TC-001 --out ./demo.mp4 --dry-run
-${runPrefix} demo-video replay ./saved-run --case TC-001 --out ./demo.mp4 --lang ${locale}`,
+      workflowParts.push(
+        `${locale === 'ko' ? '# 저장된 보고서에서 리플레이할 케이스 ID로 바꾸세요.' : '# Use the actual case ID from the saved report.'}
+CASE_ID="YOUR_CASE_ID"
+${execPrefix} demo-video replay ${useErrorToTest ? '"$RUN_DIR"' : './saved-run'} --case "$CASE_ID" --out ./demo.mp4 --dry-run
+${execPrefix} demo-video replay ${useErrorToTest ? '"$RUN_DIR"' : './saved-run'} --case "$CASE_ID" --out ./demo.mp4 --lang ${locale}`,
       );
     } else {
-      wiringParts.push(
+      workflowParts.push(
         `# Standalone Demo Video for GitHub PRs, web URLs or existing saved-run JSONs
-${runPrefix} demo-video install-skills
+${execPrefix} demo-video install-skills .agents/skills
 # Then in Codex: $demo-video Record the flow at https://example.com.`,
       );
     }
   }
 
   if (useReturnConsole) {
-    wiringParts.push(
+    workflowParts.push(
       `# Run Return Desk standalone locally with SQLite persistence & backup
-${runPrefix} return-review-console`,
+${execPrefix} return-review-console`,
     );
   }
 
   if (useQaMcp) {
-    wiringParts.push(
+    workflowParts.push(
       `# Expose @ihyeon QA tools to Claude, Codex or Antigravity over local stdio MCP
-${runPrefix} qa-mcp doctor --workspace .
-${runPrefix} qa-mcp init-config --client codex --workspace .`,
+${execPrefix} qa-mcp doctor --workspace .
+${execPrefix} qa-mcp init-config --client codex --workspace .`,
     );
   }
 
   if (usePerfMedian) {
-    wiringParts.push(
+    workflowParts.push(
       `# Measure 5-run Lighthouse medians and check transfer/vital budgets
-${runPrefix} perf-median measure --serve ./out --runs 5 --preset mobile --out ./perf-current.json
-${runPrefix} perf-median compare ./perf-baseline.json ./perf-current.json --budget ./perf-budget.json --format html --out ./perf-diff.html`,
+${execPrefix} perf-median measure --serve ./out --runs 5 --preset mobile --out ./perf-current.json
+${execPrefix} perf-median compare ./perf-baseline.json ./perf-current.json --budget ./perf-budget.json --format html --out ./perf-diff.html`,
     );
   }
 
@@ -283,10 +327,9 @@ const bridge = await installPlaywrightBridge(page, { scenario: 'payment-success'
   }
 
   if (useA11yGate) {
-    const a11yRunCmd = pm === 'npm' ? 'npx -y @ihyeon/a11y-gate' : 'pnpm exec a11y-gate';
-    wiringParts.push(
+    workflowParts.push(
       `# Gate WCAG 2.0/2.1 A/AA regressions across Light/Dark themes and Desktop/Mobile viewports
-${a11yRunCmd} scan --serve dist --themes light,dark --viewports desktop,mobile`,
+${execPrefix} a11y-gate scan --serve dist --themes light,dark --viewports desktop,mobile`,
     );
   }
 
@@ -294,40 +337,34 @@ ${a11yRunCmd} scan --serve dist --themes light,dark --viewports desktop,mobile`,
   const agentCopies: string[] = [];
   if (framework !== 'none') {
     agentCopies.push(
-      'cp -R node_modules/@ihyeon/browser-error-log/skills/browser-error-log .agents/skills/browser-error-log',
+      'browser-error-log/ai/skills/browser-error-log',
     );
   }
   if (useErrorToTest) {
     agentCopies.push(
-      'cp -R node_modules/@ihyeon/error-to-test/skills/error-to-test .agents/skills/error-to-test',
+      'error-to-test/skills/error-to-test',
     );
   }
   if (useFlowQa) {
-    agentCopies.push('cp -R node_modules/@ihyeon/flow-qa/skills/flow-qa .agents/skills/flow-qa');
+    agentCopies.push('flow-qa/skills/flow-qa');
   }
   if (agentCopies.length > 0) {
-    skillLines.push('mkdir -p .agents/skills', ...agentCopies);
+    skillLines.push('mkdir -p .agents/skills');
+    for (const path of agentCopies) {
+      const destination = `.agents/skills/${path.split('/').at(-1)}`;
+      skillLines.push(`if [ ! -e "${destination}" ]; then\n  cp -R "node_modules/@ihyeon/${path}" "${destination}"\nfi`);
+    }
   }
   if (useDemoVideo) {
-    skillLines.push(`${execPrefix} demo-video install-skills`);
+    skillLines.push(`${execPrefix} demo-video install-skills .agents/skills`);
   }
-
-  const includedList = PACKAGES.filter(
-    (pkg) =>
-      appPkgs.includes(pkg.name) ||
-      devPkgs.includes(pkg.name) ||
-      autoDeps.includes(pkg.name) ||
-      (useWebviewQaShell && pkg.id === 'webview-qa-shell'),
-  ).map((pkg) => ({
-    ...pkg,
-    isAuto: autoDeps.includes(pkg.name),
-  }));
 
   return {
     nodeBaseline,
     peerConstraint,
     installCommand: installLines.join('\n'),
     wiringSnippet: wiringParts.join('\n\n'),
+    workflowCommand: workflowParts.join('\n\n'),
     webviewShellSetup: useWebviewQaShell ? WEBVIEW_QA_SHELL_SETUP : null,
     skillCommand: skillLines.length > 0 ? skillLines.join('\n') : null,
     includedList,

@@ -147,7 +147,7 @@ export function StackBuilder({ locale }: StackBuilderProps) {
         </div>
 
         <div className="control-block" role="group" aria-labelledby="webview-qa-heading">
-          <div className="control-block__title" id="webview-qa-heading">{copy.webviewQa.heading}</div>
+          <h3 className="control-block__title" id="webview-qa-heading" tabIndex={-1}>{copy.webviewQa.heading}</h3>
           <div className="switch-stack">
             <Switch
               label="WebView Bridge Mock"
@@ -234,7 +234,7 @@ export function StackBuilder({ locale }: StackBuilderProps) {
                     {copiedId === 'install' ? stageCopy.copied : stageCopy.copy}
                   </Button>
                 </div>
-                <pre className="code-surface">{resolved.installCommand}</pre>
+                <pre className="code-surface" tabIndex={0}>{resolved.installCommand}</pre>
               </div>
             )}
 
@@ -250,7 +250,25 @@ export function StackBuilder({ locale }: StackBuilderProps) {
                     {copiedId === 'wiring' ? stageCopy.copied : stageCopy.copy}
                   </Button>
                 </div>
-                <pre className="code-surface">{resolved.wiringSnippet}</pre>
+                <pre className="code-surface" tabIndex={0}>{resolved.wiringSnippet}</pre>
+              </div>
+            )}
+
+            {resolved.workflowCommand && (
+              <div className="output-block">
+                <div className="output-block__head">
+                  <span className="output-block__title">{copy.workflowHeading}</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`${copiedId === 'workflow' ? stageCopy.copied : stageCopy.copy} · ${copy.workflowHeading}`}
+                    onClick={() => handleCopy('workflow', resolved.workflowCommand)}
+                  >
+                    {copiedId === 'workflow' ? stageCopy.copied : stageCopy.copy}
+                  </Button>
+                </div>
+                <span className="output-block__note">{copy.workflowHint}</span>
+                <pre className="code-surface" tabIndex={0}>{resolved.workflowCommand}</pre>
               </div>
             )}
 
@@ -268,9 +286,9 @@ export function StackBuilder({ locale }: StackBuilderProps) {
                   </Button>
                 </div>
                 <span className="output-block__note">{copy.webviewQa.setupHint}</span>
-                <pre className="code-surface code-surface--wrap">{webviewShellSetup}</pre>
+                <pre className="code-surface">{webviewShellSetup}</pre>
                 <span className="output-block__note">{copy.webviewQa.launchHint}</span>
-                <pre className="code-surface code-surface--wrap">{WEBVIEW_SHELL_LAUNCH}</pre>
+                <pre className="code-surface">{WEBVIEW_SHELL_LAUNCH}</pre>
               </div>
             )}
 
@@ -286,7 +304,7 @@ export function StackBuilder({ locale }: StackBuilderProps) {
                     {copiedId === 'skills' ? stageCopy.copied : stageCopy.copy}
                   </Button>
                 </div>
-                <pre className="code-surface">{resolved.skillCommand}</pre>
+                <pre className="code-surface" tabIndex={0}>{resolved.skillCommand}</pre>
               </div>
             )}
           </>
