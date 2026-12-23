@@ -6,17 +6,17 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 
 ## Covered npm packages
 
-- `@ihyeon/browser-error-log-protocol` (`0.2.46`)
-- `@ihyeon/browser-error-log` (`0.2.46`)
-- `@ihyeon/browser-error-log-react` (`0.2.46`)
-- `@ihyeon/error-to-test` (`0.5.24`)
+- `@ihyeon/browser-error-log-protocol` (`0.2.47`)
+- `@ihyeon/browser-error-log` (`0.2.47`)
+- `@ihyeon/browser-error-log-react` (`0.2.47`)
+- `@ihyeon/error-to-test` (`0.5.25`)
 - `@ihyeon/flow-qa` (`0.16.1`)
 - `@ihyeon/demo-video` (`0.5.1`)
 - `@ihyeon/return-review-console` (`0.4.7`)
 - `@ihyeon/qa-mcp` (`0.3.4`)
 - `@ihyeon/perf-median` (`0.1.4`)
 - `@ihyeon/webview-bridge-mock` (`0.1.3`)
-- `@ihyeon/webview-qa-shell` (`0.1.6`)
+- `@ihyeon/webview-qa-shell` (`0.1.7`)
 - `@ihyeon/a11y-gate` (`0.1.2`)
 
 Plus companion Chrome/Arc/Edge/Firefox MV3 DevTools extension: [`qa-devtools-extension`](https://github.com/hyeonse-swing/qa-devtools-extension) (`0.1.0`).
@@ -29,7 +29,7 @@ Plus companion Chrome/Arc/Edge/Firefox MV3 DevTools extension: [`qa-devtools-ext
 Use Node.js 22.13.0 or later and pnpm 10.11.0. The zero-runtime-dependency CLI creates a standalone Expo project in a new directory. Install the generated project's dependencies and check your environment from that directory.
 
 ```sh
-npx @ihyeon/webview-qa-shell@0.1.6 init qa-shell
+npx @ihyeon/webview-qa-shell@0.1.7 init qa-shell
 cd qa-shell
 pnpm install --frozen-lockfile
 pnpm run doctor
@@ -67,3 +67,11 @@ npm run verify
 ```
 
 `npm run verify` runs `tsc -b`, `vite build`, `npm test`, and `hds-audit .`.
+
+## Published runtime compatibility
+
+The weekly and manually dispatched `runtime-floors.yml` workflow derives each Node minimum from the package list. It installs pinned public releases in temporary directories with the maintained host npm. It then runs the consumer with the exact Node binary on Ubuntu, Windows and macOS. The check also scans the installed package files for workstation paths. The SDK group runs once with React 18 and once with React 19.
+
+Run `npm run compat:floor -- --list` to list the versions. On the host Node version, set `CONSUMER_NODE` to the executable for Node 22.13.0 and run `npm run compat:floor -- 22.13.0 "$CONSUMER_NODE"`. Browser groups install Chromium. The Perf Median group also checks Chrome discovery, a transfer budget regression and recovery, mismatched measurements and server shutdown. Use isolated runners for older Node versions.
+
+A successful CLI check covers project generation for WebView QA Shell. The native app requires separate simulator, emulator or device checks.
