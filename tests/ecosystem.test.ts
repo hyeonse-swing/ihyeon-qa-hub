@@ -181,6 +181,10 @@ test('linked shell commands run the prepared case and gate its saved report with
     assert.doesNotMatch(plan.workflowCommand, /flow-qa .*--require-pass/);
     assert.match(plan.workflowCommand, /error-to-test link-run "\$REVIEWED" --report "\$RUN_DIR\/qa-report\.json"/);
     assert.match(plan.workflowCommand, /error-to-test results "\$REVIEWED" --require-pass/);
+    const replays = plan.workflowCommand.split('\n').filter(line => !line.startsWith('#') && line.includes('demo-video replay'));
+    assert.equal(replays.length, 2);
+    assert.match(replays[0], /--dry-run/);
+    assert.ok(replays.every(line => !line.includes('--allow-remote')));
     assert.match(plan.workflowCommand, /demo-video replay "\$RUN_DIR" --case "\$CASE_ID"/);
   }
 });

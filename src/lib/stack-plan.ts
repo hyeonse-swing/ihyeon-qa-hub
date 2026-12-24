@@ -255,7 +255,7 @@ ${execPrefix} error-to-test review .qa/analysis --input captured.json --out .qa/
   if (useFlowQa) {
     if (!useErrorToTest) {
       workflowParts.push(
-        `# Standalone Flow QA (local UI demo or cross-environment recorded journey)
+        `${locale === 'ko' ? '# 합성 데이터로만 녹화하세요. 저장된 보고서에 영상이 포함될 수 있습니다.' : '# Record only synthetic data. Saved reports may include the video.'}
 ${execPrefix} flow-qa ui --demo
 ${execPrefix} flow-qa journey ./suite.json --record --out ./saved-run`,
       );
@@ -284,6 +284,8 @@ ${execPrefix} error-to-test results "$REVIEWED" --require-pass`,
         `${locale === 'ko' ? '# 저장된 보고서에서 리플레이할 케이스 ID로 바꾸세요.' : '# Use the actual case ID from the saved report.'}
 CASE_ID="YOUR_CASE_ID"
 ${execPrefix} demo-video replay ${useErrorToTest ? '"$RUN_DIR"' : './saved-run'} --case "$CASE_ID" --out ./demo.mp4 --dry-run
+${locale === 'ko' ? '# 대상과 입력을 확인하세요. 허가받은 원격 테스트에서만 다음 줄 끝에 --allow-remote를 추가하세요.' : '# Check the target and inputs. Append --allow-remote to the next command only for an authorized remote test.'}
+${locale === 'ko' ? '# 가릴 영역은 --mask-selector로 지정하세요. 저장된 여정 영상은 공유 전에 직접 확인하세요.' : '# Use --mask-selector to cover sensitive areas during capture. Review saved journey clips before sharing.'}
 ${execPrefix} demo-video replay ${useErrorToTest ? '"$RUN_DIR"' : './saved-run'} --case "$CASE_ID" --out ./demo.mp4 --lang ${locale}`,
       );
     } else {

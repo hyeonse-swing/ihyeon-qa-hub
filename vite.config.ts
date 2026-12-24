@@ -5,6 +5,10 @@ import { createPreferenceScript } from '@hyeonse/design-system/preferences';
 const firstPaintPreferences = createPreferenceScript();
 
 export default defineConfig({
+  build: {
+    // Keep small font subsets on the same origin under font-src 'self'.
+    assetsInlineLimit: (file) => /\.woff2?$/i.test(file) ? false : undefined,
+  },
   plugins: [
     react(),
     {
