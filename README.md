@@ -6,9 +6,9 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 
 ## Covered npm packages
 
-- `@ihyeon/browser-error-log-protocol` (`0.2.48`)
-- `@ihyeon/browser-error-log` (`0.2.48`)
-- `@ihyeon/browser-error-log-react` (`0.2.48`)
+- `@ihyeon/browser-error-log-protocol` (`0.2.49`)
+- `@ihyeon/browser-error-log` (`0.2.49`)
+- `@ihyeon/browser-error-log-react` (`0.2.49`)
 - `@ihyeon/error-to-test` (`0.5.27`)
 - `@ihyeon/flow-qa` (`0.16.2`)
 - `@ihyeon/demo-video` (`0.5.2`)
@@ -20,6 +20,8 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 - `@ihyeon/a11y-gate` (`0.1.3`)
 
 Plus companion Chrome/Arc/Edge/Firefox MV3 DevTools extension: [`qa-devtools-extension`](https://github.com/hyeonse-swing/qa-devtools-extension) (`0.1.0`).
+
+Open a Browser Error Log JSON export or inspect local source maps in the [Browser Error Log viewer](https://logs.hyeonse.dev/). The viewer reads the selected files in your browser tab.
 
 ## WebView QA
 

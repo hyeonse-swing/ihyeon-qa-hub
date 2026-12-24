@@ -35,6 +35,7 @@ export interface PackageInfo {
   skillPath: string | null;
   npmUrl: string;
   repoUrl: string;
+  viewerUrl?: string;
   sampleCommand: string;
   statusLabel: { ko: string; en: string };
 }
@@ -98,7 +99,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'protocol',
     name: '@ihyeon/browser-error-log-protocol',
     shortName: 'browser-error-log-protocol',
-    version: '0.2.48',
+    version: '0.2.49',
     stage: 'capture',
     runtime: { ko: '브라우저 · Node.js 공통', en: 'Browser · Node.js shared' },
     nodeRange: '>=18.0.0',
@@ -119,8 +120,8 @@ export const PACKAGES: PackageInfo[] = [
       en: 'Defines versioned event, collector batch validation, BOM-safe references, isEventType type guards and query contracts so the SDK, collector, viewer and Error to Test share one format.',
     },
     compatibilityNotes: {
-      ko: '30KB unpacked, sideEffects: false로 트리셰이킹을 지원합니다. @ihyeon/browser-error-log 설치 시 자동 포함되며 커스텀 백엔드 배치 검증에 단독 설치할 수 있습니다.',
-      en: '30KB unpacked with sideEffects: false for tree-shaking. Installed automatically with @ihyeon/browser-error-log, or standalone for custom collector batch validation.',
+      ko: '48.1 KiB unpacked, sideEffects: false로 트리셰이킹을 지원합니다. @ihyeon/browser-error-log 설치 시 자동 포함되며 커스텀 백엔드 배치 검증에 단독 설치할 수 있습니다.',
+      en: '48.1 KiB unpacked with sideEffects: false for tree-shaking. Installed automatically with @ihyeon/browser-error-log, or standalone for custom collector batch validation.',
     },
     skillPath: null,
     npmUrl: 'https://www.npmjs.com/package/@ihyeon/browser-error-log-protocol',
@@ -132,7 +133,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'sdk',
     name: '@ihyeon/browser-error-log',
     shortName: 'browser-error-log',
-    version: '0.2.48',
+    version: '0.2.49',
     stage: 'capture',
     runtime: { ko: '브라우저 (프레임워크 무관)', en: 'Browser (framework agnostic)' },
     nodeRange: '>=18.0.0',
@@ -141,24 +142,25 @@ export const PACKAGES: PackageInfo[] = [
     peerDeps: [],
     cliBin: null,
     contract: {
-      ko: '풀 SDK(14.0KB gz) · ./lite(6.3KB gz) · 오프라인 대기 보관(선택) · 참조 반환',
-      en: 'Full SDK (14.0KB gz) · ./lite (6.3KB gz) · optional offline queue · reference return',
+      ko: '풀 SDK(16.0 KiB gzip) · ./lite(7.7 KiB gzip) · 오프라인 대기 보관(선택) · 참조 반환',
+      en: 'Full SDK (16.0 KiB gzip) · ./lite (7.7 KiB gzip) · optional offline queue · reference return',
     },
     role: {
       ko: '브라우저 오류 SDK',
       en: 'Browser error SDK',
     },
     summary: {
-      ko: '런타임 오류, 리소스 실패, 수동 기록을 자체 수집기로 전송하고 오프라인 대기 이벤트 선택 보관과 project/eventId 참조 반환을 지원합니다. 경량 번들이 필요하면 ./lite(6.3KB gz) 서브패스를 선택할 수 있습니다.',
-      en: 'Sends runtime errors, resource failures and manual captures to a self-hosted collector with optional offline buffering and project/eventId references. Import ./lite (6.3KB gz) when bundle size matters most.',
+      ko: '런타임 오류와 리소스 실패, 직접 기록한 오류를 자체 수집기로 보냅니다. 공개 뷰어는 내보낸 JSON과 소스맵을 서버에 올리지 않고 현재 탭에서 읽습니다.',
+      en: 'Sends runtime errors, resource failures and manual reports to your own collector. The public viewer reads exported JSON and source maps in the current tab without uploading them.',
     },
     compatibilityNotes: {
-      ko: '풀 번들 14.0KB gz, ./lite 6.3KB gz, sideEffects: false. iOS 18.6 Simulator Safari와 Android 16 System WebView에서 검증했습니다(실기기 검증과 구분). 요청 본문·헤더·쿠키는 자동 수집하지 않습니다.',
-      en: '14.0KB gz full bundle, 6.3KB gz ./lite subpath, sideEffects: false. Verified on iOS 18.6 Simulator Safari and Android 16 System WebView (simulator/emulator, not physical devices). Omits request bodies, headers and cookies by default.',
+      ko: 'ESM을 gzip으로 압축하면 전체판은 16.0 KiB, ./lite는 7.7 KiB입니다. sideEffects: false를 선언합니다. iOS 18.6 Simulator Safari와 Android 16 System WebView에서 검증했습니다(실기기 검증과 구분). 요청 본문·헤더·쿠키는 자동 수집하지 않습니다.',
+      en: 'Gzipped ESM bundles measure 16.0 KiB for the full SDK and 7.7 KiB for ./lite. Both declare sideEffects: false. Verified on iOS 18.6 Simulator Safari and Android 16 System WebView (simulator/emulator, not physical devices). Omits request bodies, headers and cookies by default.',
     },
     skillPath: 'ai/skills/browser-error-log/SKILL.md',
     npmUrl: 'https://www.npmjs.com/package/@ihyeon/browser-error-log',
     repoUrl: 'https://github.com/hyeonse-swing/browser-error-log',
+    viewerUrl: 'https://logs.hyeonse.dev/',
     sampleCommand: 'npm install @ihyeon/browser-error-log',
     statusLabel: { ko: '자동 의존 protocol', en: 'Bundles protocol' },
   },
@@ -166,7 +168,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'react',
     name: '@ihyeon/browser-error-log-react',
     shortName: 'browser-error-log-react',
-    version: '0.2.48',
+    version: '0.2.49',
     stage: 'capture',
     runtime: { ko: 'React 18 · 19 브라우저 앱', en: 'React 18 · 19 browser apps' },
     nodeRange: '>=18.0.0',
@@ -187,8 +189,8 @@ export const PACKAGES: PackageInfo[] = [
       en: 'Captures React render exceptions with component stacks, offering an optional recovery view and resetKey resets while preserving project and eventId references.',
     },
     compatibilityNotes: {
-      ko: '27KB unpacked, "use client"; 지시문 포함. React 18/19, Next.js 16 App Router, Vite 8 SSR, React Router v7 resetKey에서 검증했으며 @ihyeon/browser-error-log 0.2.47과 맞춰 사용합니다.',
-      en: '27KB unpacked with "use client"; directive. Verified with React 18/19, Next.js 16 App Router, Vite 8 SSR and React Router v7 resetKey; pairs with @ihyeon/browser-error-log 0.2.47.',
+      ko: '29.3 KiB unpacked, "use client"; 지시문 포함. React 18/19, Next.js 16 App Router, Vite 8 SSR, React Router v7 resetKey에서 검증했으며 @ihyeon/browser-error-log 0.2.49와 맞춰 사용합니다.',
+      en: '29.3 KiB unpacked with the "use client" directive. Verified with React 18/19, Next.js 16 App Router, Vite 8 SSR and React Router v7 resetKey. Use with @ihyeon/browser-error-log 0.2.49.',
     },
     skillPath: null,
     npmUrl: 'https://www.npmjs.com/package/@ihyeon/browser-error-log-react',
@@ -703,7 +705,7 @@ export const CONTRACT_RULES: ContractRule[] = [
       ko: '버전드 이벤트 프로토콜 v1과 배치 검증',
       en: 'Versioned event protocol v1 & batch validation',
     },
-    packages: 'protocol 0.2.48 · sdk 0.2.48 · react 0.2.48 · error-to-test 0.5.27',
+    packages: 'protocol 0.2.49 · sdk 0.2.49 · react 0.2.49 · error-to-test 0.5.27',
     summary: {
       ko: '수집 측 3개 패키지와 분석 도구가 schemaVersion 1, 수집기 배치 검증과 { project, eventId } 참조 쌍을 공유합니다. 오프라인 버퍼링이나 React 복구 화면을 거쳐도 오류 추적 키가 유지됩니다.',
       en: 'All three capture packages and the analyzer share schemaVersion 1, collector batch validation and the { project, eventId } pair, preserving traceability through offline queues and React recovery views.',
@@ -989,6 +991,7 @@ export const UI_COPY = {
         none: '없음',
         npmLink: 'npm 패키지 보기',
         githubLink: 'GitHub 저장소',
+        viewerLink: '로그 뷰어 열기',
       },
     },
     contracts: {
@@ -1189,6 +1192,7 @@ export const UI_COPY = {
         none: 'None',
         npmLink: 'View on npm',
         githubLink: 'GitHub repository',
+        viewerLink: 'Open log viewer',
       },
     },
     contracts: {

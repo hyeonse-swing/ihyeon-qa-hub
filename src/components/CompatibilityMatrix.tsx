@@ -144,6 +144,11 @@ export function CompatibilityMatrix({ locale }: CompatibilityMatrixProps) {
             {selected.name}@{selected.version}
           </h3>
           <div className="inspector-links">
+            {selected.viewerUrl && (
+              <a href={selected.viewerUrl} target="_blank" rel="noreferrer">
+                {copy.inspector.viewerLink}
+              </a>
+            )}
             <a href={selected.npmUrl} target="_blank" rel="noreferrer">
               {copy.inspector.npmLink}
             </a>

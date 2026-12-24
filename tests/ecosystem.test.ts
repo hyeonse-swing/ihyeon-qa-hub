@@ -7,9 +7,9 @@ test('all twelve @ihyeon packages are registered with unique IDs and current ver
   assert.equal(PACKAGES.length, 12);
   const byId = new Map(PACKAGES.map((pkg) => [pkg.id, pkg]));
   assert.equal(byId.size, 12);
-  assert.equal(byId.get('protocol')?.version, '0.2.48');
-  assert.equal(byId.get('sdk')?.version, '0.2.48');
-  assert.equal(byId.get('react')?.version, '0.2.48');
+  assert.equal(byId.get('protocol')?.version, '0.2.49');
+  assert.equal(byId.get('sdk')?.version, '0.2.49');
+  assert.equal(byId.get('react')?.version, '0.2.49');
   assert.equal(byId.get('error-to-test')?.version, '0.5.27');
   assert.equal(byId.get('flow-qa')?.version, '0.16.2');
   assert.equal(byId.get('demo-video')?.version, '0.5.2');

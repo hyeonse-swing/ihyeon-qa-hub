@@ -900,7 +900,8 @@ a:hover {
 
 .inspector-links {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   font-size: var(--text-sm);
   font-weight: 600;
 }
