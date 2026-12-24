@@ -1,5 +1,5 @@
 :root {
-  --hub-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --hub-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
   --hub-container: 1220px;
   --hub-heading: 1.5rem;
   --hub-ease: cubic-bezier(0.22, 1, 0.36, 1);
