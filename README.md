@@ -6,18 +6,18 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 
 ## Covered npm packages
 
-- `@ihyeon/browser-error-log-protocol` (`0.2.49`)
-- `@ihyeon/browser-error-log` (`0.2.49`)
-- `@ihyeon/browser-error-log-react` (`0.2.49`)
+- `@ihyeon/browser-error-log-protocol` (`0.2.51`)
+- `@ihyeon/browser-error-log` (`0.2.51`)
+- `@ihyeon/browser-error-log-react` (`0.2.51`)
 - `@ihyeon/error-to-test` (`0.5.27`)
-- `@ihyeon/flow-qa` (`0.16.2`)
-- `@ihyeon/demo-video` (`0.5.2`)
-- `@ihyeon/return-review-console` (`0.4.8`)
-- `@ihyeon/qa-mcp` (`0.3.5`)
-- `@ihyeon/perf-median` (`0.1.5`)
-- `@ihyeon/webview-bridge-mock` (`0.1.4`)
+- `@ihyeon/flow-qa` (`0.16.3`)
+- `@ihyeon/demo-video` (`0.5.3`)
+- `@ihyeon/return-review-console` (`0.4.9`)
+- `@ihyeon/qa-mcp` (`0.3.6`)
+- `@ihyeon/perf-median` (`0.1.6`)
+- `@ihyeon/webview-bridge-mock` (`0.1.5`)
 - `@ihyeon/webview-qa-shell` (`0.1.9`)
-- `@ihyeon/a11y-gate` (`0.1.3`)
+- `@ihyeon/a11y-gate` (`0.1.4`)
 
 Plus companion Chrome/Arc/Edge/Firefox MV3 DevTools extension: [`qa-devtools-extension`](https://github.com/hyeonse-swing/qa-devtools-extension) (`0.1.0`).
 
