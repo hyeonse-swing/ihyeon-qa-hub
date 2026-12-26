@@ -152,6 +152,9 @@ export function CompatibilityMatrix({ locale }: CompatibilityMatrixProps) {
             <a href={selected.npmUrl} target="_blank" rel="noreferrer">
               {copy.inspector.npmLink}
             </a>
+            <a href={`${selected.repoUrl}/releases/tag/v${selected.version}`} target="_blank" rel="noreferrer">
+              {copy.inspector.releaseLink} v{selected.version}
+            </a>
             <a href={selected.repoUrl} target="_blank" rel="noreferrer">
               {copy.inspector.githubLink}
             </a>
