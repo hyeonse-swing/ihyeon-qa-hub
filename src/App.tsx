@@ -364,10 +364,10 @@ export function App() {
               </a>
             ))}
             <a href="https://github.com/hyeonse-swing/qa-devtools-extension/releases/latest" target="_blank" rel="noreferrer">
-              {locale === 'ko' ? 'Chrome·Firefox MV3 확장' : 'Chrome & Firefox MV3 Extension'}
+              {locale === 'ko' ? 'Chrome·Firefox MV3 확장 0.1.4' : 'Chrome & Firefox MV3 Extension 0.1.4'}
             </a>
             <a href="https://github.com/hyeonse-swing/qa-action/releases/latest" target="_blank" rel="noreferrer">
-              {locale === 'ko' ? 'GitHub Action (qa-action@v1)' : 'GitHub Action (qa-action@v1)'}
+              GitHub Action 1.1.2 (qa-action@v1)
             </a>
             <a href="https://return-desk.hyeonse.dev/" target="_blank" rel="noreferrer">
               {copy.footer.returnDeskDemo}

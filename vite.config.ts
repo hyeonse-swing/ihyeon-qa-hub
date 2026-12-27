@@ -22,11 +22,17 @@ export default defineConfig({
     },
     {
       name: 'hds-first-paint-preferences',
-      transformIndexHtml() {
+      // Keep the blocking theme bootstrap ahead of the module graph on first paint.
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'preferences.js', source: firstPaintPreferences });
+      },
+      transformIndexHtml(_html, context) {
         return [
           {
             tag: 'script',
-            children: firstPaintPreferences,
+            ...(context.server
+              ? { children: firstPaintPreferences }
+              : { attrs: { src: '/preferences.js' } }),
             injectTo: 'head-prepend',
           },
         ];

@@ -19,7 +19,7 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 - `@ihyeon/webview-qa-shell` (`0.1.9`)
 - `@ihyeon/a11y-gate` (`0.1.5`)
 
-Plus companion Chrome/Arc/Edge/Firefox MV3 DevTools extension: [`qa-devtools-extension`](https://github.com/hyeonse-swing/qa-devtools-extension) (`0.1.0`).
+Plus companion Chrome/Arc/Edge/Firefox MV3 DevTools extension: [`qa-devtools-extension`](https://github.com/hyeonse-swing/qa-devtools-extension) (`0.1.4`) and [QA Action](https://github.com/hyeonse-swing/qa-action/releases/tag/v1.1.2) (`1.1.2`).
 
 Open a Browser Error Log JSON export or inspect local source maps in the [Browser Error Log viewer](https://logs.hyeonse.dev/). The viewer reads the selected files in your browser tab.
 
