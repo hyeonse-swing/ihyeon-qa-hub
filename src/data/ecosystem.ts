@@ -75,7 +75,7 @@ export interface LoopStep {
   tone: 'neutral' | 'fail' | 'pass';
 }
 
-const WEBVIEW_QA_SHELL_VERSION = '0.1.9';
+const WEBVIEW_QA_SHELL_VERSION = '0.1.10';
 const WEBVIEW_QA_SHELL_INIT = `npx @ihyeon/webview-qa-shell@${WEBVIEW_QA_SHELL_VERSION} init qa-shell`;
 
 export const WEBVIEW_QA_SHELL_SETUP = [
@@ -99,7 +99,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'protocol',
     name: '@ihyeon/browser-error-log-protocol',
     shortName: 'browser-error-log-protocol',
-    version: '0.2.52',
+    version: '0.2.53',
     stage: 'capture',
     runtime: { ko: '브라우저 · Node.js 공통', en: 'Browser · Node.js shared' },
     nodeRange: '>=18.0.0',
@@ -133,7 +133,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'sdk',
     name: '@ihyeon/browser-error-log',
     shortName: 'browser-error-log',
-    version: '0.2.52',
+    version: '0.2.53',
     stage: 'capture',
     runtime: { ko: '브라우저 (프레임워크 무관)', en: 'Browser (framework agnostic)' },
     nodeRange: '>=18.0.0',
@@ -168,7 +168,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'react',
     name: '@ihyeon/browser-error-log-react',
     shortName: 'browser-error-log-react',
-    version: '0.2.52',
+    version: '0.2.53',
     stage: 'capture',
     runtime: { ko: 'React 18 · 19 브라우저 앱', en: 'React 18 · 19 browser apps' },
     nodeRange: '>=18.0.0',
@@ -189,8 +189,8 @@ export const PACKAGES: PackageInfo[] = [
       en: 'Captures React render exceptions with component stacks, offering an optional recovery view and resetKey resets while preserving project and eventId references.',
     },
     compatibilityNotes: {
-      ko: 'React와 React DOM의 버전을 맞추고 @ihyeon/browser-error-log 0.2.52와 함께 설치하세요. Chromium·Firefox·WebKit에서 실제로 불러온 버전이 각각 18.3.1과 19.3.1인지 확인했습니다. 전체판과 경량판 모두에서 오류 대체 화면을 확인했습니다. 패키지에는 "use client" 지시문이 있습니다.',
-      en: 'Use matching React and React DOM versions with @ihyeon/browser-error-log 0.2.52. In Chromium, Firefox and WebKit, we checked that each test loaded the intended pair, 18.3.1 or 19.3.1. Both builds showed the fallback UI. The package includes the "use client" directive.',
+      ko: 'React와 React DOM은 같은 버전으로 맞추고 @ihyeon/browser-error-log 0.2.53을 함께 설치하세요. 0.2.52 검증에서는 Chromium·Firefox·WebKit에서 React와 React DOM이 18.3.1과 19.3.1로 각각 실행되는지 확인했습니다. 전체판과 경량판 모두에서 오류 대체 화면을 확인했습니다. 패키지에는 "use client" 지시문이 있습니다.',
+      en: 'Use matching React and React DOM versions with @ihyeon/browser-error-log 0.2.53. With 0.2.52, we checked in Chromium, Firefox and WebKit that each test loaded the intended pair, 18.3.1 or 19.3.1. Both builds showed the fallback UI. The package includes the "use client" directive.',
     },
     skillPath: null,
     npmUrl: 'https://www.npmjs.com/package/@ihyeon/browser-error-log-react',
@@ -202,7 +202,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'error-to-test',
     name: '@ihyeon/error-to-test',
     shortName: 'error-to-test',
-    version: '0.5.28',
+    version: '0.5.29',
     stage: 'triage',
     runtime: { ko: 'Node.js CLI · 로컬 검토 UI · JS API', en: 'Node.js CLI · Local review UI · JS API' },
     nodeRange: '^22.13.0 || ^24.0.0 || >=26.0.0',
@@ -236,7 +236,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'flow-qa',
     name: '@ihyeon/flow-qa',
     shortName: 'flow-qa',
-    version: '0.16.5',
+    version: '0.16.6',
     stage: 'verify',
     runtime: { ko: 'Node.js CLI · 127.0.0.1 웹 UI · Playwright', en: 'Node.js CLI · 127.0.0.1 Web UI · Playwright' },
     nodeRange: '^22.22.3 || ^24.8.0 || >=26.0.0',
@@ -270,7 +270,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'demo-video',
     name: '@ihyeon/demo-video',
     shortName: 'demo-video',
-    version: '0.5.3',
+    version: '0.5.4',
     stage: 'replay',
     runtime: { ko: 'Node.js CLI · Playwright · FFmpeg · Codex 스킬 2종', en: 'Node.js CLI · Playwright · FFmpeg · 2 Codex skills' },
     nodeRange: '^22.13.0 || ^24.22.3 || >=26.13.1',
@@ -304,7 +304,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'return-review-console',
     name: '@ihyeon/return-review-console',
     shortName: 'return-review-console',
-    version: '0.4.9',
+    version: '0.4.10',
     stage: 'reference',
     runtime: { ko: '로컬 SQLite 콘솔 · 정적 웹 데모', en: 'Local SQLite console · Static web demo' },
     nodeRange: '>=22.13.0',
@@ -338,7 +338,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'qa-mcp',
     name: '@ihyeon/qa-mcp',
     shortName: 'qa-mcp',
-    version: '0.3.7',
+    version: '0.3.8',
     stage: 'agent',
     runtime: { ko: '로컬 stdio MCP 서버 · Node 22/24/26', en: 'Local stdio MCP server · Node 22/24/26' },
     nodeRange: '^22.13.0 || ^24.0.0 || >=26.0.0',
@@ -380,7 +380,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'perf-median',
     name: '@ihyeon/perf-median',
     shortName: 'perf-median',
-    version: '0.1.7',
+    version: '0.1.8',
     stage: 'verify',
     runtime: { ko: '로컬 Lighthouse CLI · Node 22.19+/24/26', en: 'Local Lighthouse CLI · Node 22.19+/24/26' },
     nodeRange: '^22.19.0 || ^24.0.0 || >=26.0.0',
@@ -414,7 +414,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'webview-bridge-mock',
     name: '@ihyeon/webview-bridge-mock',
     shortName: 'webview-bridge-mock',
-    version: '0.1.6',
+    version: '0.1.7',
     stage: 'verify',
     runtime: { ko: '브라우저 · Playwright · Node (0 deps)', en: 'Browser · Playwright · Node (0 deps)' },
     nodeRange: '^22.13.0 || ^24.0.0 || >=26.0.0',
@@ -482,7 +482,7 @@ export const PACKAGES: PackageInfo[] = [
     id: 'a11y-gate',
     name: '@ihyeon/a11y-gate',
     shortName: 'a11y-gate',
-    version: '0.1.5',
+    version: '0.1.6',
     stage: 'verify',
     runtime: { ko: 'Playwright · axe-core CLI · Node 22/24/26', en: 'Playwright · axe-core CLI · Node 22/24/26' },
     nodeRange: '^22.13.0 || ^24.0.0 || >=26.0.0',
@@ -705,7 +705,7 @@ export const CONTRACT_RULES: ContractRule[] = [
       ko: '버전드 이벤트 프로토콜 v1과 배치 검증',
       en: 'Versioned event protocol v1 & batch validation',
     },
-    packages: 'protocol 0.2.52 · sdk 0.2.52 · react 0.2.52 · error-to-test 0.5.28',
+    packages: 'protocol 0.2.53 · sdk 0.2.53 · react 0.2.53 · error-to-test 0.5.29',
     summary: {
       ko: '수집 측 3개 패키지와 분석 도구가 schemaVersion 1, 수집기 배치 검증과 { project, eventId } 참조 쌍을 공유합니다. 오프라인 버퍼링이나 React 복구 화면을 거쳐도 오류 추적 키가 유지됩니다.',
       en: 'All three capture packages and the analyzer share schemaVersion 1, collector batch validation and the { project, eventId } pair, preserving traceability through offline queues and React recovery views.',
@@ -722,7 +722,7 @@ export const CONTRACT_RULES: ContractRule[] = [
       ko: '원본 바이트 SHA-256과 사람 검토 게이트',
       en: 'Raw byte SHA-256 & human review gate',
     },
-    packages: 'error-to-test 0.5.28 · flow-qa 0.16.5',
+    packages: 'error-to-test 0.5.29 · flow-qa 0.16.6',
     summary: {
       ko: '최대 50개 입력 파일(10 MiB)을 엄격한 UTF-8로 검증하고 입력 순서별 SHA-256을 provenance.json에 남깁니다. 재현 조건이나 기대 결과 출처가 없으면 후보를 차단하고, 관측된 모든 묶음을 unselected·blocked·review-ready로 구분합니다.',
       en: 'Validates up to 50 input files (10 MiB) as strict UTF-8 with ordered SHA-256 digests in provenance.json. Missing setup or expected-behavior sources keep candidates blocked and visible.',
@@ -739,7 +739,7 @@ export const CONTRACT_RULES: ContractRule[] = [
       ko: '단계별 분기 비교, 연결 재실행과 크로스 환경 여정',
       en: 'Step-level diff, linked reruns & journeys',
     },
-    packages: 'flow-qa 0.16.5 · error-to-test 0.5.28 · return-review-console 0.4.9',
+    packages: 'flow-qa 0.16.6 · error-to-test 0.5.29 · return-review-console 0.4.10',
     summary: {
       ko: '실패 케이스를 원본 실행에 연결해 재실행하고 compare로 첫 분기 단계를 찾습니다. v0.13.0부터는 flow-qa journey로 웹·어드민·모바일 앱을 오가는 단일 여정을 실행하고 실패 대상과 단계를 기록합니다.',
       en: 'Linked reruns and compare pinpoint the first diverging step across runs. Starting in v0.13.0, flow-qa journey runs cross-environment web and mobile cases and marks failing targets and unrun phases.',
@@ -756,7 +756,7 @@ export const CONTRACT_RULES: ContractRule[] = [
       ko: '2파일 리플레이와 자막 MP4 핸드오프',
       en: 'Two-file replay & captioned MP4 handoff',
     },
-    packages: 'flow-qa 0.16.5 · demo-video 0.5.3',
+    packages: 'flow-qa 0.16.6 · demo-video 0.5.4',
     summary: {
       ko: 'Flow QA와 Demo Video 사이의 전체 인터페이스는 suite.json과 qa-report.json 두 파일뿐입니다. Demo Video는 스냅샷 해시를 검증한 뒤 단일 웹 케이스는 자체 Playwright로 재실행하고, 녹화된 여정은 내장 클립을 순서대로 합쳐 자막 MP4를 만듭니다.',
       en: 'The entire contract between Flow QA and Demo Video is two files: suite.json and qa-report.json. Demo Video checks snapshot hashes, replays single-web cases locally or stitches recorded journey clips into a captioned MP4.',
@@ -773,7 +773,7 @@ export const CONTRACT_RULES: ContractRule[] = [
       ko: '워크스페이스 샌드박스 MCP 브리지',
       en: 'Workspace-sandboxed MCP bridge',
     },
-    packages: 'qa-mcp 0.3.7 · error-to-test 0.5.28 · flow-qa 0.16.5 · demo-video 0.5.3 · perf-median 0.1.7 · a11y-gate 0.1.5',
+    packages: 'qa-mcp 0.3.8 · error-to-test 0.5.29 · flow-qa 0.16.6 · demo-video 0.5.4 · perf-median 0.1.8 · a11y-gate 0.1.6',
     summary: {
       ko: 'AI 코딩 에이전트가 9종 QA 도구(11종 계약·오류·흐름·영상·성능·웹뷰·qa_check_a11y)와 저장 실행 목록을 표준 MCP stdio로 호출할 때 --workspace 바깥 경로와 심볼릭 링크 탈출을 차단하고, 선택 peer 7종 중 설치된 것만 지연 로드합니다.',
       en: 'Exposes nine QA tools (11 schemas, errors, flows, replay, performance, WebView and qa_check_a11y) and saved run discovery over stdio MCP while blocking paths and symlinks outside --workspace and loading the seven optional @ihyeon peers lazily.',
@@ -790,7 +790,7 @@ export const CONTRACT_RULES: ContractRule[] = [
       ko: '성능 중앙값 · 웹뷰 타임라인 · WCAG A11y 기준선',
       en: 'Performance median, WebView timeline & WCAG a11y baseline',
     },
-    packages: 'perf-median 0.1.7 · webview-bridge-mock 0.1.6 · a11y-gate 0.1.5 · flow-qa 0.16.5',
+    packages: 'perf-median 0.1.8 · webview-bridge-mock 0.1.7 · a11y-gate 0.1.6 · flow-qa 0.16.6',
     summary: {
       ko: 'perf-median은 N회 중앙값·IQR과 SHA-256 환경 지문을 perf-median/report-1에 남기고, webview-bridge-mock은 3종 네이티브 브리지 호출을 timeline-1으로 기록하며, a11y-gate는 Light/Dark·Desktop/Mobile WCAG 2.0/2.1 A/AA 검사와 만료형 waiver 기준선을 a11y-gate/report-1·baseline-1으로 관리합니다.',
       en: 'perf-median saves N-run medians, IQR and SHA-256 environment fingerprints in perf-median/report-1, webview-bridge-mock logs three native bridge adapters in timeline-1, and a11y-gate enforces Light/Dark & Desktop/Mobile WCAG 2.0/2.1 A/AA gates with expiring waivers via a11y-gate/report-1 and baseline-1.',

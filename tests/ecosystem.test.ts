@@ -7,18 +7,18 @@ test('all twelve @ihyeon packages are registered with unique IDs and current ver
   assert.equal(PACKAGES.length, 12);
   const byId = new Map(PACKAGES.map((pkg) => [pkg.id, pkg]));
   assert.equal(byId.size, 12);
-  assert.equal(byId.get('protocol')?.version, '0.2.52');
-  assert.equal(byId.get('sdk')?.version, '0.2.52');
-  assert.equal(byId.get('react')?.version, '0.2.52');
-  assert.equal(byId.get('error-to-test')?.version, '0.5.28');
-  assert.equal(byId.get('flow-qa')?.version, '0.16.5');
-  assert.equal(byId.get('demo-video')?.version, '0.5.3');
-  assert.equal(byId.get('return-review-console')?.version, '0.4.9');
-  assert.equal(byId.get('qa-mcp')?.version, '0.3.7');
-  assert.equal(byId.get('perf-median')?.version, '0.1.7');
-  assert.equal(byId.get('webview-bridge-mock')?.version, '0.1.6');
-  assert.equal(byId.get('webview-qa-shell')?.version, '0.1.9');
-  assert.equal(byId.get('a11y-gate')?.version, '0.1.5');
+  assert.equal(byId.get('protocol')?.version, '0.2.53');
+  assert.equal(byId.get('sdk')?.version, '0.2.53');
+  assert.equal(byId.get('react')?.version, '0.2.53');
+  assert.equal(byId.get('error-to-test')?.version, '0.5.29');
+  assert.equal(byId.get('flow-qa')?.version, '0.16.6');
+  assert.equal(byId.get('demo-video')?.version, '0.5.4');
+  assert.equal(byId.get('return-review-console')?.version, '0.4.10');
+  assert.equal(byId.get('qa-mcp')?.version, '0.3.8');
+  assert.equal(byId.get('perf-median')?.version, '0.1.8');
+  assert.equal(byId.get('webview-bridge-mock')?.version, '0.1.7');
+  assert.equal(byId.get('webview-qa-shell')?.version, '0.1.10');
+  assert.equal(byId.get('a11y-gate')?.version, '0.1.6');
   assert.deepEqual(byId.get('demo-video')?.directDeps, ['playwright']);
   assert.deepEqual(byId.get('qa-mcp')?.directDeps, ['@modelcontextprotocol/sdk', 'zod']);
   assert.equal(byId.get('qa-mcp')?.peerDeps.length, 7);
@@ -79,7 +79,7 @@ test('buildStackPlan uses pnpm exec when pnpm is selected and copies the actual 
   assert.match(plan.workflowCommand, /pnpm exec qa-mcp doctor/);
   assert.match(plan.workflowCommand, /pnpm exec perf-median measure/);
   assert.match(plan.wiringSnippet, /@ihyeon\/webview-bridge-mock\/playwright/);
-  assert.match(plan.webviewShellSetup ?? '', /^npx @ihyeon\/webview-qa-shell@0\.1\.9 init qa-shell\n/);
+  assert.match(plan.webviewShellSetup ?? '', /^npx @ihyeon\/webview-qa-shell@0\.1\.10 init qa-shell\n/);
   assert.doesNotMatch(plan.installCommand, /webview-qa-shell/);
   assert.doesNotMatch(plan.wiringSnippet, /webview-qa-shell/);
   assert.match(
@@ -103,7 +103,7 @@ test('buildStackPlan uses pnpm exec when pnpm is selected and copies the actual 
   });
   assert.equal(npmA11yPlan.includedList.length, 1);
   assert.equal(npmA11yPlan.includedList[0]?.id, 'a11y-gate');
-  assert.match(npmA11yPlan.installCommand, /npm install --save-exact -D @ihyeon\/a11y-gate@0\.1\.5/);
+  assert.match(npmA11yPlan.installCommand, /npm install --save-exact -D @ihyeon\/a11y-gate@0\.1\.6/);
   assert.match(
     npmA11yPlan.workflowCommand,
     /npx --no-install a11y-gate scan --serve dist --themes light,dark --viewports desktop,mobile/,
@@ -135,7 +135,7 @@ test('the WebView generator and browser mock can each be selected on their own',
     assert.equal(
       generator.webviewShellSetup,
       [
-        'npx @ihyeon/webview-qa-shell@0.1.9 init qa-shell',
+        'npx @ihyeon/webview-qa-shell@0.1.10 init qa-shell',
         'cd qa-shell',
         'pnpm install --frozen-lockfile',
         'pnpm run doctor',
@@ -146,7 +146,7 @@ test('the WebView generator and browser mock can each be selected on their own',
     assert.deepEqual(mock.includedList.map(({ id }) => id), ['webview-bridge-mock']);
     assert.equal(
       mock.installCommand,
-      `${pm === 'npm' ? 'npm install' : 'pnpm add'} --save-exact -D @ihyeon/webview-bridge-mock@0.1.6`,
+      `${pm === 'npm' ? 'npm install' : 'pnpm add'} --save-exact -D @ihyeon/webview-bridge-mock@0.1.7`,
     );
     assert.match(mock.wiringSnippet, /@ihyeon\/webview-bridge-mock\/playwright/);
     assert.equal(mock.webviewShellSetup, null);

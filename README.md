@@ -6,18 +6,18 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 
 ## Covered npm packages
 
-- `@ihyeon/browser-error-log-protocol` (`0.2.52`)
-- `@ihyeon/browser-error-log` (`0.2.52`)
-- `@ihyeon/browser-error-log-react` (`0.2.52`)
-- `@ihyeon/error-to-test` (`0.5.28`)
-- `@ihyeon/flow-qa` (`0.16.5`)
-- `@ihyeon/demo-video` (`0.5.3`)
-- `@ihyeon/return-review-console` (`0.4.9`)
-- `@ihyeon/qa-mcp` (`0.3.7`)
-- `@ihyeon/perf-median` (`0.1.7`)
-- `@ihyeon/webview-bridge-mock` (`0.1.6`)
-- `@ihyeon/webview-qa-shell` (`0.1.9`)
-- `@ihyeon/a11y-gate` (`0.1.5`)
+- `@ihyeon/browser-error-log-protocol` (`0.2.53`)
+- `@ihyeon/browser-error-log` (`0.2.53`)
+- `@ihyeon/browser-error-log-react` (`0.2.53`)
+- `@ihyeon/error-to-test` (`0.5.29`)
+- `@ihyeon/flow-qa` (`0.16.6`)
+- `@ihyeon/demo-video` (`0.5.4`)
+- `@ihyeon/return-review-console` (`0.4.10`)
+- `@ihyeon/qa-mcp` (`0.3.8`)
+- `@ihyeon/perf-median` (`0.1.8`)
+- `@ihyeon/webview-bridge-mock` (`0.1.7`)
+- `@ihyeon/webview-qa-shell` (`0.1.10`)
+- `@ihyeon/a11y-gate` (`0.1.6`)
 
 Plus companion Chrome/Arc/Edge/Firefox MV3 DevTools extension: [`qa-devtools-extension`](https://github.com/hyeonse-swing/qa-devtools-extension) (`0.1.4`) and [QA Action](https://github.com/hyeonse-swing/qa-action/releases/tag/v1.1.2) (`1.1.2`).
 
@@ -31,7 +31,7 @@ Open a Browser Error Log JSON export or inspect local source maps in the [Browse
 Use Node.js 22.13.0 or later and pnpm 10.11.0. The zero-runtime-dependency CLI creates a standalone Expo project in a new directory. Install the generated project's dependencies and check your environment from that directory.
 
 ```sh
-npx @ihyeon/webview-qa-shell@0.1.9 init qa-shell
+npx @ihyeon/webview-qa-shell@0.1.10 init qa-shell
 cd qa-shell
 pnpm install --frozen-lockfile
 pnpm run doctor
