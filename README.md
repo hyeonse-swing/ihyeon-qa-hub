@@ -6,9 +6,9 @@ Built with React 19, TypeScript, Vite and `@hyeonse/design-system` (`0.5.0`), de
 
 ## Covered npm packages
 
-- `@ihyeon/browser-error-log-protocol` (`0.2.53`)
-- `@ihyeon/browser-error-log` (`0.2.53`)
-- `@ihyeon/browser-error-log-react` (`0.2.53`)
+- `@ihyeon/browser-error-log-protocol` (`0.2.54`)
+- `@ihyeon/browser-error-log` (`0.2.54`)
+- `@ihyeon/browser-error-log-react` (`0.2.54`)
 - `@ihyeon/error-to-test` (`0.5.29`)
 - `@ihyeon/flow-qa` (`0.16.6`)
 - `@ihyeon/demo-video` (`0.5.4`)
