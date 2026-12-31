@@ -366,8 +366,8 @@ export function App() {
             <a href="https://github.com/hyeonse-swing/qa-devtools-extension/releases/latest" target="_blank" rel="noreferrer">
               {locale === 'ko' ? 'Chrome·Firefox MV3 확장 0.1.4' : 'Chrome & Firefox MV3 Extension 0.1.4'}
             </a>
-            <a href="https://github.com/hyeonse-swing/qa-action/releases/latest" target="_blank" rel="noreferrer">
-              GitHub Action 1.1.2 (qa-action@v1)
+            <a href="https://github.com/marketplace/actions/ihyeon-browser-qa-action" target="_blank" rel="noreferrer">
+              Browser QA Action v1.1.3
             </a>
             <a href="https://return-desk.hyeonse.dev/" target="_blank" rel="noreferrer">
               {copy.footer.returnDeskDemo}
